@@ -1,0 +1,14 @@
+# Nextflow
+work/
+.nextflow*
+results/
+.nf-test/
+# data downloaded at runtime
+data/
+# local tooling / envs
+.micromamba/
+*.log
+__pycache__/
+.venv/
+.env
+.DS_Store

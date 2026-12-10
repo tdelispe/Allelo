@@ -1,0 +1,34 @@
+# Plan
+
+Working rule: small steps (skeleton -> one module -> wire -> run -> test).
+Before each step: plan and options, decide, then implement, run, commit, push.
+This file and `DEVLOG.md` are the project memory; read them first in a new session.
+
+## Environment notes (checked 2026-12-10, cloud sandbox)
+- Java 21, Python 3.13, git present. No Nextflow, conda/micromamba, R.
+- Docker CLI present but no daemon -> use `conda` profile locally, `docker` profile for CI/users.
+- Reachable: raw.githubusercontent.com, conda.anaconda.org, pypi.org, maven central.
+- Blocked (needs allowing in environment settings): ftp.1000genomes.ebi.ac.uk,
+  bochet.gcc.biostat.washington.edu, get.nextflow.io, github.com releases,
+  quay.io, depot.galaxyproject.org.
+- Everything installed in the sandbox is ephemeral; `scripts/setup_env.sh`
+  (step 1) recreates it.
+
+## Checklist
+- [ ] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
+- [ ] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
+- [ ] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
+- [ ] 3. CALL modules: fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
+- [ ] 4. CALL workflow wired + run on test data
+- [ ] 5. nf-test for two modules + CALL workflow
+- [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table
+- [ ] 7. IMPUTE: stratified reference/target split
+- [ ] 8. IMPUTE: masking (random 10%, array-like ~5%), Beagle 5.4, naive --fill-missing-a2 baseline
+- [ ] 9. IMPUTE: accuracy (concordance, dosage r2; per MAF bin and super-population)
+- [ ] 10. Report: plotly HTML (genotype matrix, imputation view, AF differences), PNGs in docs/
+- [ ] 11. nf-test for IMPUTE workflow
+- [ ] 12. GitHub Actions CI (docker profile)
+- [ ] 13. README: mermaid, usage, outputs, screenshots, results table, design decisions
+
+## Open decisions
+- Repo visibility (public/private): undecided.
