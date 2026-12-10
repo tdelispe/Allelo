@@ -118,3 +118,15 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - Options (pending): (A) drop the cap: all reads (~533k lines in the SAM earlier, ~1% mapping, roughly
   13x on 40 kb); (B) cap, but only for module tests; (C) look for another small dataset with a
   real mapping rate.
+
+## Step 3f: no read cap, bcftools mpileup + call
+- You chose option A (use all reads; I had recommended B). Removed the cap from conf/test.config
+  and explained why in a comment. Your call was the simpler one: one test config, real variants.
+- Wrote BCFTOOLS_MPILEUP_CALL (bcftools 1.21, mpileup piped into call, tabix index). Reference is
+  passed as a second input channel (`fasta.first()`, a value channel reused by every sample).
+- Ran the whole chain (7 processes) in 1m24s: mean depth 9.4x on the 40 kb reference
+  (my "~13x" estimate was too optimistic), 135 records = 133 SNPs + 2 indels.
+- Observation: many calls are junk-level (QUAL ~4, DP 1-3). That is exactly what the next
+  module (norm + filter) is for; we will choose thresholds there instead of guessing now.
+- Harmless warning: "MQ should be declared as Type=Float" from bcftools (header quirk).
+- Unverified: bcftools container tag (1.21--h3a4d415_1).
