@@ -37,3 +37,12 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - NOT verified: `nextflow run .` fails because the nf-schema plugin is fetched
   from registry.nextflow.io, which this sandbox blocks (403). Waiting for the
   host to be allowed; no workaround attempted.
+
+### Step 2 resolved
+- Allowed registry.nextflow.io, then also public-cr-prod.seqera.io (plugin files
+  are served from there; wrong assumption on my side that one host was enough).
+- Verified: no --mode -> "Missing required parameter(s): mode"; --mode bogus ->
+  "Expected any of [call, impute]"; --mode call -> stub workflow runs, exit 0.
+- Snakemake difference: nf-schema validates params against a JSON schema before
+  any process runs, similar to `validate(config, schema)` in Snakemake.
+- Created a dedicated environment `allelo` instead of editing Default.
