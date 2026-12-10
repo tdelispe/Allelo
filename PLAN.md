@@ -16,6 +16,13 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
 - Plugins (nf-schema) are downloaded by Nextflow from a plugin registry; this host
   is likely blocked too (check in step 2). www.nextflow.io is blocked but harmless.
 
+## Licensing rule
+Only openly licensed data and tools; nothing restricted. Checked 2026-12-10 from
+conda package metadata: fastp, bwa-mem2, samtools, nf-test = MIT; bcftools, MultiQC,
+PLINK 2, Beagle 5.4 = GPL-3.0; Nextflow = Apache-2.0; nf-core test-datasets = MIT;
+1000 Genomes = open data (cite it in the README). Tools are fetched at run time,
+never committed. Add a LICENSE for this repo and a citations section in step 13.
+
 ## Network
 Allowed via the personal environment `allelo`: registry.nextflow.io and
 public-cr-prod.seqera.io (nf-schema plugin), ftp.1000genomes.ebi.ac.uk,
@@ -26,7 +33,7 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
 - [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
 - [x] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
-- [ ] 3. CALL modules: fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
+- [ ] 3. CALL modules (fastp done, verified standalone): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
 - [ ] 5. nf-test for two modules + CALL workflow
 - [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table

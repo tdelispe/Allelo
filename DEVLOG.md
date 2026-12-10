@@ -46,3 +46,18 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - Snakemake difference: nf-schema validates params against a JSON schema before
   any process runs, similar to `validate(config, schema)` in Snakemake.
 - Created a dedicated environment `allelo` instead of editing Default.
+
+## Step 3a: licences and the fastp module
+- You asked to use only openly licensed data/tools. I checked licences from the
+  conda metadata rather than from memory (results in PLAN.md).
+- Agreed options: samplesheet CSV as input (wired in a later step); keep only trimmed
+  FASTQ + JSON/HTML from fastp.
+- Wrote modules/fastp/main.nf (conda fastp=1.4.0, container tag 1.4.0--h43da1c4_0,
+  meta map, versions.yml, stub). Ran it standalone on nf-core test_1/test_2 FASTQ:
+  success, versions.yml says fastp 1.4.0.
+- Caught: my stub only created the _1 output for a paired-end sample; fixed.
+- Not verified: the docker image tag (quay.io/depot are blocked here). The tag
+  follows the BioContainers convention from the conda build string; CI will be
+  the first real check.
+- Snakemake difference: a process has no wildcards; the sample identity travels in
+  the `meta` map next to the files, and `$task.cpus` replaces `threads`.
