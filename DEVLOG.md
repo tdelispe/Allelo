@@ -13,3 +13,17 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - Note: first answer to "where do things get installed" was ambiguous; it
   means the cloud sandbox, not my own machine. Cost/billing claims were
   unverified and corrected.
+
+## Step 1: micromamba and Nextflow
+- Proposed three ways to get Nextflow; I chose bioconda via micromamba because
+  get.nextflow.io and GitHub releases are blocked and bioconda is reachable.
+- Installed micromamba 2.10.0 from conda-forge (static binary, no root) and
+  Nextflow 26.10.6 (pinned) into a `nf` env. Everything lives in the ephemeral
+  sandbox; `scripts/setup_env.sh` recreates it.
+- Verified with a hello-world: a process with `conda 'bioconda::samtools=1.21'`
+  ran and printed the version, so the conda profile mechanism works.
+- Snakemake difference: Nextflow builds the conda env itself per process from the
+  `conda` directive (like `conda:` in a rule), cached under the work dir.
+- Side effect noticed: downloading conda-forge `current_repodata.json` to find the
+  micromamba version cost ~90 MB; the script now pins the version instead.
+- Possible problem ahead: nf-schema plugin download may hit a blocked host.

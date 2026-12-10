@@ -12,11 +12,13 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
   bochet.gcc.biostat.washington.edu, get.nextflow.io, github.com releases,
   quay.io, depot.galaxyproject.org.
 - Everything installed in the sandbox is ephemeral; `scripts/setup_env.sh`
-  (step 1) recreates it.
+  recreates it (micromamba 2.10.0 + Nextflow 26.10.6 from bioconda).
+- Plugins (nf-schema) are downloaded by Nextflow from a plugin registry; this host
+  is likely blocked too (check in step 2). www.nextflow.io is blocked but harmless.
 
 ## Checklist
-- [ ] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
-- [ ] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
+- [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
+- [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
 - [ ] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
 - [ ] 3. CALL modules: fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
