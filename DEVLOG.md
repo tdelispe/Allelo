@@ -61,3 +61,16 @@ rejected, and any bug or wrong assumption caught (by either of us).
   the first real check.
 - Snakemake difference: a process has no wildcards; the sample identity travels in
   the `meta` map next to the files, and `$task.cpus` replaces `threads`.
+
+## Step 3b: bwa-mem2 index + mem
+- Agreed: separate BWAMEM2_INDEX process; its output is a single-item channel that
+  is turned into a value channel with `.first()` so every sample can reuse it.
+- Ran FASTP -> BWAMEM2_INDEX -> BWAMEM2_MEM standalone on nf-core data: success.
+  Reference is only 40 kb of chr22 (header `@SQ SN:chr22 LN:40001`), index builds in seconds.
+- Observation (wrong assumption caught): bwa-mem2 2.3 prints version "2.2.1"
+  (upstream did not bump the string). versions.yml therefore says 2.2.1 although
+  conda installs 2.3. Need to handle this honestly in the MultiQC versions table.
+- Problem: writing SAM produced a 143 MB file and ~533k reads from a 40 kb reference.
+  Too heavy for a test profile. You said demos must stay light; so the test profile
+  will subsample reads (fastp --reads_to_process via ext.args) and alignment should
+  not keep a SAM (pipe into samtools instead). Decision pending.

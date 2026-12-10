@@ -16,6 +16,11 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
 - Plugins (nf-schema) are downloaded by Nextflow from a plugin registry; this host
   is likely blocked too (check in step 2). www.nextflow.io is blocked but harmless.
 
+## Principles (from the owner)
+- Demo/test data must stay light: no heavy files in the repo or in the test profile;
+  the pipeline must simply be reproducible on large data.
+- The visualisation (step 10) is where we invest the most effort.
+
 ## Licensing rule
 Only openly licensed data and tools; nothing restricted. Checked 2026-12-10 from
 conda package metadata: fastp, bwa-mem2, samtools, nf-test = MIT; bcftools, MultiQC,
@@ -33,7 +38,7 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
 - [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
 - [x] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
-- [ ] 3. CALL modules (fastp done, verified standalone): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
+- [ ] 3. CALL modules (fastp, bwamem2 index+mem done, verified standalone): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
 - [ ] 5. nf-test for two modules + CALL workflow
 - [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table
