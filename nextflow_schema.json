@@ -27,6 +27,18 @@
       "title": "CALL mode options",
       "type": "object",
       "properties": {
+        "min_qual": {
+          "type": "number",
+          "default": 20,
+          "minimum": 0,
+          "description": "Minimum variant QUAL to keep."
+        },
+        "min_dp": {
+          "type": "integer",
+          "default": 4,
+          "minimum": 0,
+          "description": "Minimum FORMAT/DP (read depth) to keep a call."
+        },
         "input": {
           "type": "string",
           "format": "file-path",

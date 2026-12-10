@@ -130,3 +130,15 @@ rejected, and any bug or wrong assumption caught (by either of us).
   module (norm + filter) is for; we will choose thresholds there instead of guessing now.
 - Harmless warning: "MQ should be declared as Type=Float" from bcftools (header quirk).
 - Unverified: bcftools container tag (1.21--h3a4d415_1).
+
+## Step 3g: bcftools norm and filter
+- Agreed option A: two separate modules, thresholds `QUAL>=20 && FORMAT/DP>=4` as a starting point.
+- BCFTOOLS_NORM: split multiallelics (-m -any), drop REF mismatches against the FASTA (-c x).
+  BCFTOOLS_FILTER: hard filter with `--include`. Thresholds are pipeline params (`--min_qual`,
+  `--min_dp`), declared in nextflow_schema.json so they are validated.
+- Result on the test sample: 135 called -> 137 after norm (2 multiallelic sites split) ->
+  57 after filter (56 SNPs + 1 indel). So ~58% of raw calls were low-evidence noise.
+- Not yet decided: whether QUAL>=20 / DP>=4 is the right cut for real WGS (at 30x you would use
+  much higher DP); here depth is only ~9x. Kept as parameters on purpose.
+- Hard filter means rejected calls disappear; a soft filter (FILTER column) would keep them for
+  inspection. Left hard for now; revisit if the report needs rejected-call counts.
