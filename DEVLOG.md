@@ -74,3 +74,19 @@ rejected, and any bug or wrong assumption caught (by either of us).
   Too heavy for a test profile. You said demos must stay light; so the test profile
   will subsample reads (fastp --reads_to_process via ext.args) and alignment should
   not keep a SAM (pipe into samtools instead). Decision pending.
+
+## Step 3c: choosing a trait region (pivot in the visualisation idea)
+- You wanted specific, reported associations grouped by theme (diet, sleep...) in one
+  genomic region, any chromosome, light demo. My first answer was too generic
+  (candidate SNPs from memory); I replaced it with a data-driven scan.
+- Allowed www.ebi.ac.uk (GWAS Catalog, open data). Legacy REST API is gone (HTTP 410);
+  used v2. Wrong assumptions caught: `efo_trait` text filter needs exact labels
+  (returned 0 for "vegetable consumption"); the Catalog has no vegetable-intake term,
+  so I listed all 24,515 EFO traits and picked 156 diet/coffee/alcohol/sleep/taste ones.
+- Scan: 1 Mb windows, ranked by number of distinct traits. Top regions:
+  chr16:53 Mb FTO (taste liking, alcohol, chronotype), chr12:111 Mb ALDH2 (alcohol,
+  tea, coffee), chr4:102 Mb SLC39A8, chr15:74 Mb CYP1A2/CYP1A1/AHR (caffeine metabolite,
+  coffee, insomnia, alcohol), chr4:99 Mb ADH cluster (alcohol).
+- Caveat: counts are association rows across studies, not independent signals, and
+  traits are habits/measurements, not "can/cannot eat X".
+- Decision pending: which region.
