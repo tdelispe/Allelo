@@ -51,7 +51,7 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
 - [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
 - [x] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
-- [ ] 3. CALL modules (fastp, bwamem2 index+mem, samtools sort done, verified standalone; todo: markdup, index, bcftools x3, stats, MultiQC): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
+- [ ] 3. CALL modules (fastp, bwamem2 index+mem, samtools sort/markdup/index done, verified standalone; todo: bcftools x3, stats, MultiQC; OPEN PROBLEM: test reads barely map, see DEVLOG 3e): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
 - [ ] 5. nf-test for two modules + CALL workflow
 - [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table

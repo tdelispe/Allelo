@@ -104,3 +104,17 @@ rejected, and any bug or wrong assumption caught (by either of us).
   written next to the conda/container pins in each module.
 - Verified: samtools flagstat 40000 reads (20000 pairs), header SO:coordinate, @RG present.
 - Unverified: container tags for samtools (1.21--h96c455f_1) and bwa-mem2/fastp; CI will check.
+
+## Step 3e: markdup + index, and a problem with the test data
+- Agreed option A: one SAMTOOLS_MARKDUP process (sort -n | fixmate -m | sort | markdup via pipes),
+  plus a small SAMTOOLS_INDEX. Ran FASTP -> BWA index/mem -> sort -> markdup -> index: success,
+  header SO:coordinate, .bai produced.
+- Redundancy I accepted: SAMTOOLS_SORT sorts by coordinate, then MARKDUP re-sorts by name.
+  Wasteful; could be dropped later by feeding MARKDUP the SAM directly.
+- WRONG ASSUMPTION (mine): I capped the test at 20,000 read pairs to keep it light without checking
+  how many reads map. flagstat: 412/40000 mapped (1.03%). The nf-core reference is a 40 kb chunk of
+  chr22 but the FASTQ comes from a much larger region, so most reads cannot map. With the cap the
+  coverage is ~1x, so variant calling would find nothing meaningful.
+- Options (pending): (A) drop the cap: all reads (~533k lines in the SAM earlier, ~1% mapping, roughly
+  13x on 40 kb); (B) cap, but only for module tests; (C) look for another small dataset with a
+  real mapping rate.
