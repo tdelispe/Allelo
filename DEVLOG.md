@@ -27,3 +27,13 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - Side effect noticed: downloading conda-forge `current_repodata.json` to find the
   micromamba version cost ~90 MB; the script now pins the version instead.
 - Possible problem ahead: nf-schema plugin download may hit a blocked host.
+
+## Step 2: skeleton (WIP, not yet verified)
+- Agreed: single `workflow {}` in main.nf dispatching on `--mode` to CALL/IMPUTE
+  in workflows/; nf-core style meta maps (`tuple val(meta), path(...)`); tool
+  versions defined once per module for both conda and docker.
+- Wrote main.nf, nextflow.config (conda/docker/test profiles), conf/test.config,
+  nextflow_schema.json, stub workflows.
+- NOT verified: `nextflow run .` fails because the nf-schema plugin is fetched
+  from registry.nextflow.io, which this sandbox blocks (403). Waiting for the
+  host to be allowed; no workaround attempted.

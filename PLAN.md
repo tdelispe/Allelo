@@ -8,7 +8,7 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
 - Java 21, Python 3.13, git present. No Nextflow, conda/micromamba, R.
 - Docker CLI present but no daemon -> use `conda` profile locally, `docker` profile for CI/users.
 - Reachable: raw.githubusercontent.com, conda.anaconda.org, pypi.org, maven central.
-- Blocked (needs allowing in environment settings): ftp.1000genomes.ebi.ac.uk,
+- Blocked (needs allowing in environment settings): registry.nextflow.io (nf-schema plugin), ftp.1000genomes.ebi.ac.uk,
   bochet.gcc.biostat.washington.edu, get.nextflow.io, github.com releases,
   quay.io, depot.galaxyproject.org.
 - Everything installed in the sandbox is ephemeral; `scripts/setup_env.sh`
@@ -19,7 +19,7 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
 ## Checklist
 - [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
 - [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
-- [ ] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
+- [ ] 2. (WIP, blocked on registry.nextflow.io, see DEVLOG) Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
 - [ ] 3. CALL modules: fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
 - [ ] 5. nf-test for two modules + CALL workflow

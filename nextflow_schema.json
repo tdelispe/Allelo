@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/tdelispe/Allelo/main/nextflow_schema.json",
+  "title": "allelo pipeline parameters",
+  "description": "SNP calling, genotype QC and imputation",
+  "type": "object",
+  "$defs": {
+    "main_options": {
+      "title": "Main options",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["call", "impute"],
+          "description": "Workflow to run: 'call' (reads to variants) or 'impute' (QC, masking, imputation)."
+        },
+        "outdir": {
+          "type": "string",
+          "format": "directory-path",
+          "default": "results",
+          "description": "Output directory."
+        }
+      },
+      "required": ["mode"]
+    },
+    "call_options": {
+      "title": "CALL mode options",
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "string",
+          "format": "file-path",
+          "pattern": "^\\S+\\.csv$",
+          "description": "Samplesheet CSV (sample,fastq_1,fastq_2)."
+        },
+        "fasta": {
+          "type": "string",
+          "format": "file-path",
+          "description": "Reference genome FASTA."
+        }
+      }
+    }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/main_options" },
+    { "$ref": "#/$defs/call_options" }
+  ]
+}
