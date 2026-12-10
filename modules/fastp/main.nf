@@ -18,6 +18,7 @@ process FASTP {
 
     script:
     def prefix = meta.id
+    def args   = task.ext.args ?: ''
     def input  = meta.single_end ? "--in1 ${reads}" : "--in1 ${reads[0]} --in2 ${reads[1]}"
     def output = meta.single_end ? "--out1 ${prefix}.trim.fastq.gz"
                                  : "--out1 ${prefix}_1.trim.fastq.gz --out2 ${prefix}_2.trim.fastq.gz"
@@ -29,7 +30,8 @@ process FASTP {
         --json ${prefix}.fastp.json \\
         --html ${prefix}.fastp.html \\
         --thread $task.cpus \\
-        $extra
+        $extra \\
+        $args
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

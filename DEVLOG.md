@@ -90,3 +90,17 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - Caveat: counts are association rows across studies, not independent signals, and
   traits are habits/measurements, not "can/cannot eat X".
 - Decision pending: which region.
+
+## Step 3d: light test data, samtools sort
+- Region decision recorded in PLAN.md: three trait loci (CYP1A2, ALDH2, FTO) scattered in parallel.
+- Light data: test profile passes `--reads_to_process 20000` to fastp via `ext.args`
+  (conf/test.config). Real runs are unaffected. SAM went from 143 MB to 10.6 MB, sorted BAM 2.5 MB.
+- Deviation from what I recommended: I proposed one bwa-mem2+samtools "mulled" module, but I
+  cannot verify a mulled docker image tag here (quay.io blocked) and a wrong tag would break CI.
+  So I kept one tool per process: BWAMEM2_MEM writes SAM, SAMTOOLS_SORT turns it into BAM.
+  Trade-off: a temporary SAM on large data (users can set `cleanup = true`). Easy to revisit.
+- Fixed the bwa-mem2 version problem: versions.yml now reports the pinned 2.3 instead of the
+  binary's misleading "2.2.1" (comment in the modules explains why). Drift risk: the number is
+  written next to the conda/container pins in each module.
+- Verified: samtools flagstat 40000 reads (20000 pairs), header SO:coordinate, @RG present.
+- Unverified: container tags for samtools (1.21--h96c455f_1) and bwa-mem2/fastp; CI will check.

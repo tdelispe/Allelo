@@ -2,6 +2,8 @@ process BWAMEM2_INDEX {
     tag "$meta.id"
     label 'process_medium'
 
+    // NB: the bwa-mem2 2.3 binary still prints '2.2.1' (upstream did not bump it), so the
+    // version reported in versions.yml is the pinned conda/container version below.
     conda 'bioconda::bwa-mem2=2.3'
     container 'biocontainers/bwa-mem2:2.3--he70b90d_0'
 
@@ -19,7 +21,7 @@ process BWAMEM2_INDEX {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        bwa-mem2: \$(bwa-mem2 version 2>&1 | tail -1)
+        bwa-mem2: 2.3
     END_VERSIONS
     """
 

@@ -21,6 +21,19 @@ This file and `DEVLOG.md` are the project memory; read them first in a new sessi
   the pipeline must simply be reproducible on large data.
 - The visualisation (step 10) is where we invest the most effort.
 
+## IMPUTE design decision: trait-locus panel (decided with owner)
+Instead of one few-Mb chr22 window, IMPUTE runs on three ~1 Mb loci chosen from a scan of the
+GWAS Catalog v2 (open data) for reported diet / coffee / alcohol / sleep / taste associations.
+Each locus is streamed with `bcftools view -r` from the 1000G high-coverage GRCh38 panel.
+- chr15:74-75 Mb  CYP1A2/CYP1A1  caffeine, coffee/tea, sleep, alcohol
+- chr12:111-112 Mb ALDH2          alcohol, coffee/tea, diet
+- chr16:53-54 Mb  FTO             taste/food liking, alcohol, sleep/chronotype, diet
+Regions travel as a channel, so the workflow scatters over loci in parallel (Nextflow
+showcase; Snakemake equivalent: expand() over wildcards). Test profile may run one locus.
+Report framing: associations are with habits/measurements ("tendency"), never "can/cannot eat X";
+each SNP shown with evidence (study, PMID, p-value); educational, not medical advice.
+GWAS scan script to be added under scripts/ (requires www.ebi.ac.uk).
+
 ## Licensing rule
 Only openly licensed data and tools; nothing restricted. Checked 2026-12-10 from
 conda package metadata: fastp, bwa-mem2, samtools, nf-test = MIT; bcftools, MultiQC,
@@ -38,7 +51,7 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 0. Repo hygiene: .gitignore, README stub, PLAN, DEVLOG
 - [x] 1. Install micromamba + Nextflow (scripts/setup_env.sh), hello-world check
 - [x] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
-- [ ] 3. CALL modules (fastp, bwamem2 index+mem done, verified standalone): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
+- [ ] 3. CALL modules (fastp, bwamem2 index+mem, samtools sort done, verified standalone; todo: markdup, index, bcftools x3, stats, MultiQC): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [ ] 4. CALL workflow wired + run on test data
 - [ ] 5. nf-test for two modules + CALL workflow
 - [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table
