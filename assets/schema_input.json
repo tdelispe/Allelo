@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "allelo samplesheet",
+  "description": "One row per sample (paired-end FASTQ, or single-end if fastq_2 is empty)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "sample": {
+        "type": "string",
+        "pattern": "^\\S+$",
+        "errorMessage": "Sample name is required and must not contain spaces"
+      },
+      "fastq_1": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true,
+        "pattern": "^\\S+\\.f(ast)?q\\.gz$",
+        "errorMessage": "FASTQ file for read 1 is required, must exist, and end in .fastq.gz or .fq.gz"
+      },
+      "fastq_2": {
+        "type": "string",
+        "format": "file-path",
+        "exists": true,
+        "pattern": "^\\S+\\.f(ast)?q\\.gz$",
+        "errorMessage": "FASTQ file for read 2 must exist and end in .fastq.gz or .fq.gz"
+      }
+    },
+    "required": ["sample", "fastq_1"]
+  }
+}

@@ -142,3 +142,18 @@ rejected, and any bug or wrong assumption caught (by either of us).
   much higher DP); here depth is only ~9x. Kept as parameters on purpose.
 - Hard filter means rejected calls disappear; a soft filter (FILTER column) would keep them for
   inspection. Left hard for now; revisit if the report needs rejected-call counts.
+
+## Step 3h/4: CALL workflow wired (autopilot mode)
+- You asked me to stop asking about small choices and finish. I decided: samplesheet CSV via
+  nf-schema `samplesheetToList` (assets/schema_input.json), meta = [id, single_end], reference as
+  a value channel (`channel.value`) so one item is reused by every sample, publishDir rules in
+  conf/modules.config, SAMTOOLS_FLAGSTAT + BCFTOOLS_STATS added so MultiQC has real content.
+- Software versions: every process emits versions.yml; they are mixed, collected into one file
+  and converted by a small Groovy function into a MultiQC custom-content table.
+- Result: `nextflow run . -profile test,conda` -> 12 processes succeed; results/ has fastp reports,
+  BAM+BAI, filtered VCF, and a 2.3 MB multiqc_report.html with fastp, flagstat, bcftools stats
+  and the versions table.
+- Bug caught (mine): I assumed MultiQC writes `multiqc_data`; 1.35 writes `multiqc_report_data`
+  when --filename is given. The process failed on the missing output; fixed.
+- Bug caught: the MULTIQC publishDir also copied versions.yml into results; restricted with a pattern.
+- Harmless: api.multiqc.info and www.nextflow.io are blocked here (update checks only).
