@@ -94,7 +94,7 @@ Separate from the technical report, the pipeline writes one short client-style p
 coffee, alcohol, sleep, taste and diet, drawn as a wheel (one spoke per variant, two beads for the two copies, spoke length
 for strength of evidence) with plain-language cards. It is written as tendencies in populations, never as advice.
 
-<table><tr><td><img src="docs/client_report_part2.png"></td><td><img src="docs/client_report_part3.png"></td><td><img src="docs/client_report_part4.png"></td></tr></table>
+<table><tr><td><img src="docs/client_report_part1.png"></td><td><img src="docs/client_report_part2.png"></td></tr><tr><td><img src="docs/client_report_part3.png"></td><td><img src="docs/client_report_part4.png"></td></tr></table>
 
 
 ## The technical report

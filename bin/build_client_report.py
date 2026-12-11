@@ -569,7 +569,7 @@ main{{max-width:1040px;margin:0 auto;padding:40px 24px 60px}}
 .wheel{{background:#fff;border:1px solid #ececf0;border-radius:24px;padding:10px;margin:26px 0 8px}} .wheel svg{{width:100%;height:auto;display:block;max-width:760px;margin:0 auto}}
 .key{{display:flex;gap:22px;flex-wrap:wrap;color:var(--ink2);font-size:14px;margin:8px 4px 34px}} .key span{{display:inline-flex;align-items:center;gap:7px}}
 h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} h2 i{{width:14px;height:14px;border-radius:50%;display:inline-block}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:14px;margin-top:12px}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:12px}}
 .item{{background:#fff;border:1px solid #ececf0;border-radius:16px;padding:16px 18px}} .head{{display:flex;align-items:center;gap:12px}}
 .bead{{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--c);background:#fff;margin-right:-6px}} .bead.on{{background:var(--c)}}
 .muted{{color:var(--ink2);font-size:13px;font-weight:400}} .trait{{font-size:17px;font-weight:600;margin:10px 0 2px}} .small{{font-size:14px;color:var(--ink2);margin:4px 0}} .src{{font-size:12px;margin:8px 0 0}}
