@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "allelo regions",
+  "description": "Genomic loci analysed in impute mode (GRCh38)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id":    { "type": "string", "pattern": "^\\S+$", "errorMessage": "Region id is required, without spaces" },
+      "chr":   { "type": "string", "pattern": "^chr([1-9]|1[0-9]|2[0-2])$", "errorMessage": "Autosome name such as chr15" },
+      "start": { "type": "integer", "minimum": 1 },
+      "end":   { "type": "integer", "minimum": 1 },
+      "locus": { "type": "string" }
+    },
+    "required": ["id", "chr", "start", "end"]
+  }
+}

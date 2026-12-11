@@ -162,3 +162,23 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - You asked for production-quality code comments. I had left chat/decision-style comments
   (see DEVLOG, NB:, Snakemake analogies) in modules and configs. Rewrote them as plain technical
   comments and added a code-style rule to PLAN.md. Re-ran the test profile after the edit: success.
+
+## Step 6: IMPUTE data fetch and PLINK 2 QC
+- Verified hosts: 1000G FTP, Beagle genetic maps (one 47 MB zip with all chromosomes; the only
+  distribution, so it is downloaded once) and metadata all work.
+- Streamed chr15:74-75 Mb from the remote phased panel with `bcftools view --regions`:
+  8.7 MB for 3,202 samples, ~1.5 min. 22,568 records (19,320 SNPs, 3,214 indels, 34 SVs), fully
+  phased, no missing genotypes (so all missingness in this project is created by our masking).
+- My bug: I exported HTS_PATH to the conda env while testing; that is htslib's plugin search path
+  and it disabled https support ("Protocol not supported"). Unsetting it fixed it. Not a pipeline issue.
+- Samples: "founders" (no parents in the pedigree) = 2,590, not the canonical 2,504 unrelated set;
+  may include a few second-degree relatives. Acceptable for a demo, noted for the README.
+- Tools: PLINK 2.0.0b1.post4, Beagle 5.4 (29Oct24), PLINK 1.9 for the baseline: plink2 has no
+  --fill-missing-a2, only PLINK 1.9 does.
+- Wrong first design (mine): HWE on all ancestries pooled removed 658 of 3,077 variants (21%).
+  Pooled data violates HWE through population structure (Wahlund effect), so it removed exactly the
+  population-differentiated variants this project wants to show. Replaced by HWE tested within each
+  super-population, removing a variant only if it fails in any of them: 14 removed.
+- QC cascade (cyp1a2): 22,568 -> 19,320 biallelic SNPs -> 3,077 (MAF>=0.01) -> 3,063 (HWE).
+- Regions now come from a CSV (assets/regions.csv, three loci) validated by a schema; each locus
+  is an independent parallel branch.

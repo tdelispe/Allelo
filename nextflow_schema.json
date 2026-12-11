@@ -11,7 +11,10 @@
       "properties": {
         "mode": {
           "type": "string",
-          "enum": ["call", "impute"],
+          "enum": [
+            "call",
+            "impute"
+          ],
           "description": "Workflow to run: 'call' (reads to variants) or 'impute' (QC, masking, imputation)."
         },
         "outdir": {
@@ -21,7 +24,9 @@
           "description": "Output directory."
         }
       },
-      "required": ["mode"]
+      "required": [
+        "mode"
+      ]
     },
     "call_options": {
       "title": "CALL mode options",
@@ -52,10 +57,70 @@
           "description": "Reference genome FASTA."
         }
       }
+    },
+    "impute_options": {
+      "title": "IMPUTE mode options",
+      "type": "object",
+      "properties": {
+        "regions": {
+          "type": "string",
+          "format": "file-path",
+          "pattern": "^\\S+\\.csv$",
+          "schema": "assets/schema_regions.json",
+          "description": "CSV of loci to analyse (id,chr,start,end,locus), GRCh38."
+        },
+        "panel_url": {
+          "type": "string",
+          "description": "URL template of the phased panel per chromosome; {chr} is replaced by the chromosome name."
+        },
+        "sample_metadata": {
+          "type": "string",
+          "description": "1000 Genomes pedigree and population table (sample, parents, population, super-population)."
+        },
+        "genetic_map": {
+          "type": "string",
+          "description": "Beagle GRCh38 genetic map archive (PLINK format)."
+        },
+        "max_sample_missing": {
+          "type": "number",
+          "default": 0.02,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "PLINK --mind threshold."
+        },
+        "max_variant_missing": {
+          "type": "number",
+          "default": 0.02,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "PLINK --geno threshold."
+        },
+        "min_maf": {
+          "type": "number",
+          "default": 0.01,
+          "minimum": 0,
+          "maximum": 0.5,
+          "description": "Minimum minor allele frequency."
+        },
+        "min_hwe_p": {
+          "type": "number",
+          "default": 1e-10,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Hardy-Weinberg exact test p-value threshold."
+        }
+      }
     }
   },
   "allOf": [
-    { "$ref": "#/$defs/main_options" },
-    { "$ref": "#/$defs/call_options" }
+    {
+      "$ref": "#/$defs/main_options"
+    },
+    {
+      "$ref": "#/$defs/call_options"
+    },
+    {
+      "$ref": "#/$defs/impute_options"
+    }
   ]
 }

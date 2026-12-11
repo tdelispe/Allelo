@@ -58,7 +58,7 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 3. CALL modules (fastp, bwamem2 index+mem, samtools sort/markdup/index + bcftools mpileup/call/norm/filter done, verified standalone; todo: bcftools stats, MultiQC): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [x] 4. CALL workflow wired + run on test data (`-profile test,conda`, ~2 min)
 - [ ] 5. nf-test for two modules + CALL workflow
-- [ ] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table
+- [x] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table (cyp1a2 verified)
 - [ ] 7. IMPUTE: stratified reference/target split
 - [ ] 8. IMPUTE: masking (random 10%, array-like ~5%), Beagle 5.4, naive --fill-missing-a2 baseline
 - [ ] 9. IMPUTE: accuracy (concordance, dosage r2; per MAF bin and super-population)
