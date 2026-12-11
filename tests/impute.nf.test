@@ -13,6 +13,7 @@ nextflow_pipeline {
             assert workflow.success
             assert file("${outputDir}/impute/report/allelo_report.html").exists()
             def rows = file("${outputDir}/impute/report/accuracy_summary.tsv").readLines()
+            assert file("${outputDir}/impute/client_reports").listFiles().size() >= 1
             // Header plus Beagle and naive for the two masking scenarios.
             assert rows.size() == 5
         }

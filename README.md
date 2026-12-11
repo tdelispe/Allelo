@@ -71,10 +71,20 @@ Parameters are validated by nf-schema against `nextflow_schema.json`
 | `fastp/`, `alignments/`, `variants/` | read QC, duplicate-marked BAM + index, filtered VCF |
 | `multiqc/multiqc_report.html` | MultiQC report including a software-versions table |
 | `impute/report/allelo_report.html` | the interactive imputation report |
+| `impute/client_reports/*.html` | personal trait-tendency pages, one per ancestry group |
 | `impute/report/accuracy_summary.tsv` | headline accuracy per locus, scenario and method |
 | `impute/{qc,split,masking,beagle,…}/` | QC summary, sample split, masking summary, Beagle output, accuracy tables |
 
-## The report
+## The personal trait report
+
+Separate from the technical report, the pipeline writes one short client-style page per ancestry group
+(`impute/client_reports/client_report_<POP>.html`): a reference sample's genotypes at the strongest reported variants for
+coffee, alcohol, sleep, taste and diet, drawn as a wheel (one spoke per variant, two beads for the two copies, spoke length
+for strength of evidence) with plain-language cards. It is written as tendencies in populations, never as advice.
+
+![personal report](docs/client_report.png)
+
+## The technical report
 
 The report opens with a pass/fail verdict for the run (QC yield, target size per
 population, masking fraction, accuracy thresholds, Beagle ≥ naive baseline in every MAF bin).

@@ -10,6 +10,7 @@ include { BEAGLE                  } from '../modules/beagle/main'
 include { PLINK_FILL_MISSING_A2   } from '../modules/plink/fill_missing_a2/main'
 include { EVALUATE_IMPUTATION     } from '../modules/allelo/evaluate_imputation/main'
 include { BUILD_REPORT            } from '../modules/allelo/build_report/main'
+include { BUILD_CLIENT_REPORT     } from '../modules/allelo/build_client_report/main'
 
 workflow IMPUTE {
     main:
@@ -96,6 +97,12 @@ workflow IMPUTE {
     BUILD_REPORT(
         ch_report_inputs,
         ch_versions.collectFile(name: 'versions.yml', newLine: true).collect(),
+        file(params.regions, checkIfExists: true),
+        file(params.trait_associations, checkIfExists: true)
+    )
+
+    BUILD_CLIENT_REPORT(
+        ch_report_inputs,
         file(params.regions, checkIfExists: true),
         file(params.trait_associations, checkIfExists: true)
     )
