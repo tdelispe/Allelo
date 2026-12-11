@@ -141,6 +141,11 @@
           "type": "integer",
           "default": 42,
           "description": "Random seed for splitting, masking and Beagle."
+        },
+        "trait_associations": {
+          "type": "string",
+          "default": "assets/trait_associations.tsv",
+          "description": "Table of reported GWAS Catalog associations per locus (see scripts/gwas_region_scan.py)."
         }
       }
     }

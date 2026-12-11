@@ -9,6 +9,7 @@ include { MASK_GENOTYPES          } from '../modules/allelo/mask_genotypes/main'
 include { BEAGLE                  } from '../modules/beagle/main'
 include { PLINK_FILL_MISSING_A2   } from '../modules/plink/fill_missing_a2/main'
 include { EVALUATE_IMPUTATION     } from '../modules/allelo/evaluate_imputation/main'
+include { BUILD_REPORT            } from '../modules/allelo/build_report/main'
 
 workflow IMPUTE {
     main:
@@ -79,10 +80,27 @@ workflow IMPUTE {
         .map { key, meta, truth, masked, reference, groups, beagle, naive -> [ meta, truth, masked, beagle, naive, reference, groups ] }
     EVALUATE_IMPUTATION( ch_eval_in )
 
+    ch_versions = channel.empty().mix(
+        BCFTOOLS_FETCH_REGION.out.versions, PLINK2_QC.out.versions, SPLIT_SAMPLES.out.versions,
+        BCFTOOLS_SUBSET.out.versions, EXTRACT_GENETIC_MAP.out.versions, MASK_GENOTYPES.out.versions,
+        BEAGLE.out.versions, PLINK_FILL_MISSING_A2.out.versions, EVALUATE_IMPUTATION.out.versions
+    )
+
+    // Everything the report reads, staged together; file names carry the locus and scenario.
+    ch_report_inputs = channel.empty().mix(
+        EVALUATE_IMPUTATION.out.by_maf, EVALUATE_IMPUTATION.out.by_population, EVALUATE_IMPUTATION.out.overall,
+        EVALUATE_IMPUTATION.out.sites, EVALUATE_IMPUTATION.out.matrix,
+        PLINK2_QC.out.summary, SPLIT_SAMPLES.out.summary, MASK_GENOTYPES.out.summary
+    ).map { meta, f -> f }.collect()
+
+    BUILD_REPORT(
+        ch_report_inputs,
+        ch_versions.collectFile(name: 'versions.yml', newLine: true).collect(),
+        file(params.regions, checkIfExists: true),
+        file(params.trait_associations, checkIfExists: true)
+    )
+
     emit:
-    accuracy_by_maf        = EVALUATE_IMPUTATION.out.by_maf
-    accuracy_by_population = EVALUATE_IMPUTATION.out.by_population
-    accuracy_overall       = EVALUATE_IMPUTATION.out.overall
-    sites                  = EVALUATE_IMPUTATION.out.sites
-    matrix                 = EVALUATE_IMPUTATION.out.matrix
+    report  = BUILD_REPORT.out.report
+    summary = BUILD_REPORT.out.summary
 }
