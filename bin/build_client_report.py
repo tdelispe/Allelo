@@ -24,7 +24,7 @@ CATEGORIES = [
 ]
 PER_CATEGORY = 4
 # Disease-like or clinical traits are left out of the client page, which is about everyday tendencies only.
-EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease|\bx\b|interaction|environment|pressure|cancer|metabolite|caffeine$|levels", re.I)
+EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease|\bx\b|interaction|environment|pressure|cancer|metabolite|caffeine$|levels|sensitivity|flush", re.I)
 INK, INK2 = "#0b0b0b", "#52525b"
 
 
@@ -314,7 +314,8 @@ def chapters(category, per_region):
     groups = defaultdict(dict)
     for candidates, copies_of, letters_of in per_region:
         for t in candidates:
-            if (t["category"] != category or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])):
+            if (t["category"] != category or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])
+                    or clean_trait(t["trait"]).lower() == "diet"):
                 continue
             copies = copies_of(t)
             try:
@@ -344,6 +345,15 @@ def chapters(category, per_region):
     for traits_with_stem in (stems.values() if category == "Taste and food liking" else []):
         for other in traits_with_stem[1:]:
             parent[find(other)] = find(traits_with_stem[0])
+    # Traits that were measured as the very same thing in the studies are one topic.
+    by_name = defaultdict(list)
+    for trait, items in groups.items():
+        for row in items.values():
+            by_name[(row["t"]["reported_trait"].split("; ")[0] or "").lower()].append(trait)
+    for name, members in by_name.items():
+        if name:
+            for other in members[1:]:
+                parent[find(other)] = find(members[0])
     merged = defaultdict(lambda: dict(items={}, traits=[]))
     for trait, items in groups.items():
         entry = merged[find(trait)]
@@ -450,42 +460,70 @@ def legend_note():
             "The fuller the shape, the more of your variants point the same way.</p>")
 
 
+EAT = re.compile(r"fish|meat|vegetable|fruit|sugar|sweet|food|cereal|bread|salt|fat|porridge|chocolate", re.I)
+DRINK = re.compile(r"coffee|tea|alcohol|juice|beverage|drink|milk|water|caffeine", re.I)
+FILLER = re.compile(r"\b(intake|frequency|consumption|per|day|cups|of|weekly|daily|measurement|status|liking|total)\b", re.I)
+
+
+def plain(ch):
+    """Everyday wording for what the studies found: returns (subject, verb_more, verb_less) pieces built from the study's own name."""
+    reported = re.sub(r"\(.*?\)", "", ch["reported"].split(", ")[0]).strip()
+    thing = re.sub(r"\s+", " ", FILLER.sub(" ", reported)).strip(" ,.-").lower() or reported.lower()
+    if re.search(r"person", reported, re.I):
+        return dict(more=f"to be more of a {reported.lower()}", less=f"to be less of a {reported.lower()}", thing=reported.lower())
+    if re.search(r"liking", reported, re.I):
+        return dict(more=f"to like {thing} more", less=f"to like {thing} less", thing=f"{thing} liking")
+    if EAT.search(reported) and not DRINK.search(reported):
+        return dict(more=f"to eat more {thing}", less=f"to eat less {thing}", thing=thing)
+    if DRINK.search(reported) or DRINK.search(ch["trait"]):
+        return dict(more=f"to drink more {thing}", less=f"to drink less {thing}", thing=thing)
+    return dict(more=f"to have more {reported.lower()}", less=f"to have less {reported.lower()}", thing=reported.lower())
+
+
+def bead(letter, on, color):
+    fill = color if on else "#fff"
+    ink = "#fff" if on else INK
+    return (f"<span class='lt' style='background:{fill};border-color:{color};color:{ink}'>{html.escape(letter[:3])}</span>")
+
+
 def chapter_card(ch, color):
-    n_total = len(ch["rows"])
-    carried_total = sum(1 for r in ch["rows"] if r["copies"])
+    words = plain(ch)
     studied_as = html.escape(ch["reported"].split(", ")[0])
+    carried_total = sum(1 for r in ch["rows"] if r["copies"])
+    headline = (f"Studies show that people with these variants tend <b>{html.escape(words['more'])}</b> "
+                f"(or {html.escape(words['less'].replace('to ', '', 1))}, depending on the version).")
     if not ch["n"]:
-        result = "No direction is stated by the studies, so there is no lean to show."
-        marker = None
+        result, marker = "The studies do not say which way these variants push, so there is no lean to show.", None
     elif not ch["carried"]:
-        result = "You carry none of the variants studied here, so this does not apply to you."
-        marker = None
+        result, marker = "You carry none of the versions linked to this, so it does not apply to you.", None
     else:
         mag = abs(ch["lean"])
         if mag < 0.15:
-            result = "No clear lean either way."
-            marker = 0.5
+            result, marker = "Your result: no clear lean either way.", 0.5
         else:
             word = "slight" if mag < 0.4 else "moderate" if mag < 0.7 else "clear"
-            result = f"A {word} lean towards <b>{'more' if ch['lean'] > 0 else 'less'}</b> of &ldquo;{studied_as}&rdquo;."
+            result = f"Your result: a {word} lean <b>{html.escape(words['more'] if ch['lean'] > 0 else words['less'])}</b>."
             marker = (ch["lean"] + 1) / 2
     meter = ("" if marker is None else
              f"<div class='meter'><span>less</span><div class='track'><i class='mid'></i><b style='left:{marker * 100:.0f}%;background:{color}'></b></div><span>more</span></div>")
     sure = 3 if ch["pval"] < 1e-30 else 2 if ch["pval"] < 1e-15 else 1
     pips = "".join(f"<i class='pip{' on' if k < sure else ''}'></i>" for k in range(3))
-    chips = []
+    rows = []
     for r in ch["rows"]:
         t = r["t"]
         gene = (t["mapped_genes"].split(",")[0] if t["mapped_genes"] else "") or t["rsid"]
-        on = " on" if r["copies"] else ""
-        style = f" style='background:{color};border-color:{color}'" if r["copies"] else ""
-        arrow = {1: "&uarr;", -1: "&darr;", 0: ""}[r["direction"]]
-        chips.append(f"<span class='vchip{on}'{style} title='{html.escape(t['rsid'])}: your letters {html.escape(r['letters'])}; studied version {html.escape(t['effect_allele'])}'>"
-                     f"{html.escape(gene)} <small>{html.escape(r['letters'])}</small> {arrow}</span>")
+        effect = t["effect_allele"]
+        mine = [x.strip() for x in r["letters"].split("/")]
+        beads = "".join(bead(x, x == effect, color) for x in mine)
+        linked = {1: f"more {words['thing']}", -1: f"less {words['thing']}"}.get(r["direction"], words["thing"])
+        outcome = (f"<span class='yes' style='color:{color}'>you have {r['copies']} of 2</span>" if r["copies"] else "<span class='no'>you do not have it</span>")
+        rows.append(f"<div class='vrow'><div class='g'><b>{html.escape(gene)}</b><small>{html.escape(t['rsid'])}</small></div>"
+                    f"<div class='beads'>{beads}</div>"
+                    f"<div class='txt'>Version <b>{html.escape(effect)}</b> goes with <b>{html.escape(linked)}</b>.<br>{outcome}</div></div>")
     return (f"<div class='item'><h3>{html.escape(ch['label'])}</h3><p class='muted'>Studied as &ldquo;{studied_as}&rdquo;</p>"
-            f"<p class='result'>{result}</p>{meter}"
-            f"<p class='small'>You carry the studied version in <b>{carried_total} of {n_total}</b> spots.</p>"
-            f"<div class='vchips'>{''.join(chips)}</div>"
+            f"<p class='small'>{headline}</p><p class='result'>{result}</p>{meter}"
+            f"<p class='small leg'>Your two letters at each spot are shown as circles: <b>filled</b> = the version linked to the trait, <b>empty</b> = the other version.</p>"
+            f"<div class='vrows'>{''.join(rows)}</div>"
             f"<p class='small'>How sure are the researchers: {pips}</p></div>")
 
 
@@ -543,6 +581,7 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .verdict{{font-size:17px;font-weight:700;margin:4px 0}} .gchips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}} .gchip{{font-size:12px;padding:2px 9px;border-radius:99px;background:#eeeef2;color:var(--ink2)}} .gchip.on{{background:#0b0b0b;color:#fff}}
 @keyframes steam{{0%{{opacity:0;transform:translateY(6px)}}50%{{opacity:1}}100%{{opacity:0;transform:translateY(-8px)}}}} .steam{{animation:steam 3s ease-in-out infinite}}
 .meter{{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin:8px 0}} .track{{position:relative;flex:1;height:8px;background:#eeeef2;border-radius:6px}} .track .mid{{position:absolute;left:50%;top:-3px;width:2px;height:14px;background:#c2c2c8}} .track b{{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;border:3px solid #fff;box-shadow:0 0 0 1px #c2c2c8}}
+.vrows{{margin:8px 0}} .vrow{{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #f0f0f3}} .vrow .g{{width:92px}} .vrow .g small{{display:block;color:var(--ink2);font-size:11px}} .beads{{display:flex;gap:4px}} .lt{{width:28px;height:28px;border-radius:50%;border:2.5px solid;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}} .vrow .txt{{font-size:13px;color:var(--ink2);line-height:1.35}} .yes{{font-weight:700}} .no{{color:#8a8a94}} .leg{{font-size:12px}}
 .vchips{{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}} .vchip{{font-size:12px;padding:3px 10px;border-radius:99px;border:1.5px solid #d4d4da;color:var(--ink2);background:#fff}} .vchip.on{{color:#fff}} .vchip small{{opacity:.8}}
 .chap{{border:1px solid #ececf0;border-radius:16px;padding:16px 20px;margin:12px 0}} .chap h3{{margin:0 0 4px;font-size:18px}} .result{{font-size:16px;font-weight:700;margin:8px 0 4px}} .vars{{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}} .vars li{{background:#fafaf8;border-radius:12px;padding:10px 12px}}
 .explain{{background:#fff;border:1px solid #ececf0;border-left:4px solid #257de0;border-radius:12px;padding:14px 18px;margin:16px 0;color:var(--ink2);font-size:15px}}
@@ -636,8 +675,19 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
             heading = "<p class='lead'>Taste is many things at once. Each band of the tongue is one thing studies looked at.</p>"
         elif category == "Diet and intake":
             chaps = chapters(category, list(per_region.values()))
-            figure = diet_figure([c for c in chaps if c["n"]]) + legend_note()
-            heading = "<p class='lead'>Each part of the ring is one food or drink habit that studies looked at.</p>"
+            usable = [c for c in chaps if c["n"]]
+            if len(usable) >= 3:
+                figure = diet_figure(usable) + legend_note()
+            else:
+                top = max(usable, key=lambda c: len(c["rows"])) if usable else None
+                mag = abs(top["lean"]) if top else 0
+                level = (max(mag, 0.3) if mag >= 0.15 and top["carried"] else 0)
+                words = plain(top) if top else None
+                text = (f"A {'slight' if mag < 0.4 else 'moderate' if mag < 0.7 else 'clear'} lean {words['more'] if top['lean'] > 0 else words['less']}."
+                        if level else "No clear lean either way." if top and top["carried"] else "You carry none of the linked versions." if top else "Not enough published findings in the regions analysed.")
+                figure = (f"<div style='text-align:center'><div class='vessel'>{vessel(category, level, 'vdiet')}</div>"
+                          f"<p class='verdict'>{html.escape(text)}</p></div>")
+            heading = ""
         else:
             v = merged[category]
             uid = "v" + str(zlib.crc32(category.encode()))
