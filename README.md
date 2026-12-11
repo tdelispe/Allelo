@@ -68,11 +68,11 @@ Parameters are validated by nf-schema against `nextflow_schema.json`
 
 | Path | Content |
 |---|---|
-| `call/…` | trimmed-read QC, sorted/duplicate-marked BAM + index, filtered VCF, bcftools stats |
+| `fastp/`, `alignments/`, `variants/` | read QC, duplicate-marked BAM + index, filtered VCF |
 | `multiqc/multiqc_report.html` | MultiQC report including a software-versions table |
 | `impute/report/allelo_report.html` | the interactive imputation report |
 | `impute/report/accuracy_summary.tsv` | headline accuracy per locus, scenario and method |
-| `impute/<locus>/…` | QC summary, sample split, masked files, Beagle output, accuracy tables |
+| `impute/{qc,split,masking,beagle,…}/` | QC summary, sample split, masking summary, Beagle output, accuracy tables |
 
 ## The report
 
