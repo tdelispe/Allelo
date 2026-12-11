@@ -22,7 +22,7 @@ const scale = Number(scaleArg || 2);
     if (regionArg && region !== regionArg) continue;
     await page.click(`.tab[data-target="${region}"]`);
     await page.waitForTimeout(1200);
-    for (const name of ['map', 'genotypes', 'imputation', 'accuracy_maf', 'accuracy_pop']) {
+    for (const name of ['map', 'genotypes', 'imputation', 'accuracy_maf', 'accuracy_pop', 'atlas']) {
       const target = page.locator(`#${region}-${name}`);
       await target.scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);

@@ -84,11 +84,14 @@ Each locus then gets a tab with:
   the largest frequency difference between populations, and imputation accuracy along the region;
 - a **genotype matrix** around the strongest reported association, samples grouped by population;
 - an **imputation view** showing observed, correctly imputed and wrongly imputed genotypes;
+- a **trait atlas**: for the lead variants of each trait category, how common the reported effect allele is in each
+  super-population next to the strength of the reported evidence;
 - **accuracy** by MAF bin and by super-population, and the underlying GWAS association tables.
 
 ![overview](docs/report_overview.png)
 ![locus map](docs/cyp1a2_map.png)
 ![imputation view](docs/cyp1a2_imputation.png)
+![trait atlas (ALDH2)](docs/aldh2_atlas.png)
 ![accuracy by MAF](docs/cyp1a2_accuracy_maf.png)
 
 The GWAS associations (diet, coffee, alcohol, sleep, taste) come from the public GWAS

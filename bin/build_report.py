@@ -376,10 +376,14 @@ def build(args):
             ("genotypes", genotype_figure(sites, matrices["random"], lo, hi)),
             ("imputation", imputation_figure(sites, matrices, lo, hi)),
             ("accuracy_maf", maf_fig), ("accuracy_pop", pop_fig)]
+        atlas_fig, atlas_n, atlas_unplaced = trait_atlas(sites, traits)
+        if atlas_fig is not None:
+            figures.append(("atlas", atlas_fig))
         divs = {name: fig.to_html(full_html=False, include_plotlyjs=False, div_id=f"{region}-{name}",
                                   config={"displaylogo": False, "responsive": True}) for name, fig in figures}
         nav.append((region, locus))
-        sections.append(section_html(region, locus, regions[region], sites, traits, divs, lo, hi, len(matrices['random'])))
+        sections.append(section_html(region, locus, regions[region], sites, traits, divs, lo, hi, len(matrices['random']),
+                                     (atlas_n, atlas_unplaced)))
 
     ok, check_rows = verdict(checks)
     summary_html = "".join(
@@ -423,6 +427,88 @@ def read_tsv_csv(path):
         return list(csv.DictReader(handle))
 
 
+MAX_ATLAS_PER_CATEGORY = 5
+
+
+def effect_allele_frequencies(site, effect):
+    """Per-population frequency of the effect allele, or None when it is neither REF nor ALT."""
+    if effect == site["alt"]:
+        return {p: float(site[f"af_{p}"]) for p in POPS}
+    if effect == site["ref"]:
+        return {p: 1.0 - float(site[f"af_{p}"]) for p in POPS}
+    return None
+
+
+def trait_atlas(sites, traits):
+    """Lead variants per trait category: effect-allele frequency in each super-population next to the evidence.
+
+    Returns (figure, n_listed, n_unplaced) where unplaced counts distinct variants that could not be shown
+    (absent from the QC-filtered panel or effect allele not matching REF/ALT).
+    """
+    by_pos = {int(s["pos"]): s for s in sites}
+    best = {}
+    unplaced = set()
+    for t in traits:
+        try:
+            pval = float(t["p_value"])
+        except ValueError:
+            continue
+        site = by_pos.get(int(t["pos"]))
+        freqs = effect_allele_frequencies(site, t["effect_allele"]) if site else None
+        if freqs is None:
+            unplaced.add(t["rsid"] or t["pos"])
+            continue
+        key = (t["category"], t["rsid"])
+        if key not in best or pval < best[key][0]:
+            best[key] = (pval, t, freqs)
+    rows = []
+    for category in CATEGORY_COLOR:
+        picked = sorted((v for k, v in best.items() if k[0] == category), key=lambda v: v[0])[:MAX_ATLAS_PER_CATEGORY]
+        rows += [(category, *v) for v in picked]
+    if not rows:
+        return None, 0, len(unplaced)
+    labels = []
+    for category, pval, t, _ in rows:
+        gene = t["mapped_genes"].split(",")[0] if t["mapped_genes"] else ""
+        trait = t["trait"] if len(t["trait"]) <= 34 else t["trait"][:33] + "…"
+        labels.append(f"{t['rsid']} · {gene} · {trait}" if gene else f"{t['rsid']} · {trait}")
+    ypos = list(range(len(rows) - 1, -1, -1))
+    fig = make_subplots(rows=1, cols=2, shared_yaxes=True, column_widths=[0.68, 0.32], horizontal_spacing=0.02)
+    for population in POPS:
+        fig.add_trace(go.Scatter(
+            x=[r[3][population] for r in rows], y=ypos, mode="markers", name=population, legendgroup=population,
+            marker=dict(size=13, color=POP_COLOR[population], line=dict(color="white", width=2)),
+            customdata=[[r[2]["trait"], r[2]["reported_trait"], r[2]["effect_allele"], r[2]["pubmed_id"]] for r in rows],
+            hovertemplate=(f"<b>{population}</b>: effect allele frequency %{{x:.2f}}<br>%{{customdata[0]}}"
+                           "<br>reported as: %{customdata[1]}<br>effect allele %{customdata[2]} · PMID %{customdata[3]}<extra></extra>")),
+            row=1, col=1)
+    # Range per variant: a thin line from the lowest to the highest population frequency.
+    for y, r in zip(ypos, rows):
+        values = list(r[3].values())
+        fig.add_trace(go.Scatter(x=[min(values), max(values)], y=[y, y], mode="lines", hoverinfo="skip", showlegend=False,
+                                 line=dict(color="#c2c2c2", width=3)), row=1, col=1)
+    fig.add_trace(go.Bar(
+        x=[min(-math.log10(max(r[1], 1e-300)), 60) for r in rows], y=ypos, orientation="h", showlegend=False,
+        marker=dict(color="#6b6b6b"), width=0.55,
+        customdata=[[r[0], r[2]["trait"], r[1]] for r in rows],
+        hovertemplate="%{customdata[0]}<br>%{customdata[1]}<br>p = %{customdata[2]:.1e}<extra></extra>"), row=1, col=2)
+    layout_defaults(fig, max(320, 34 * len(rows) + 150))
+    # Category names to the right of each block of rows; dots keep the population colours, bars stay neutral.
+    for category in dict.fromkeys(r[0] for r in rows):
+        ys = [y for y, r in zip(ypos, rows) if r[0] == category]
+        fig.add_annotation(xref="paper", x=1.0, xanchor="left", yref="y", y=sum(ys) / len(ys), showarrow=False,
+                           text=f"<b>{html.escape(category)}</b>", font=dict(size=12, color=INK), align="left")
+        if min(ys) > 0:
+            fig.add_hline(y=min(ys) - 0.5, line=dict(color="#c2c2c2", width=1, dash="dot"), row=1, col="all")
+    fig.update_layout(margin=dict(l=330, r=170, t=70, b=50), bargap=0.3,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.04, x=0, font=dict(color=INK2)))
+    fig.update_yaxes(tickmode="array", tickvals=ypos, ticktext=labels, row=1, col=1, showgrid=True, gridcolor=GRID)
+    fig.update_yaxes(showticklabels=False, row=1, col=2)
+    fig.update_xaxes(range=[-0.02, 1.02], title_text="Effect-allele frequency in the reference panel", row=1, col=1)
+    fig.update_xaxes(title_text="-log10 p (reported)", row=1, col=2)
+    return fig, len(rows), len(unplaced)
+
+
 def trait_table(traits):
     if not traits:
         return "<p class='muted'>No reported associations in this window.</p>"
@@ -450,7 +536,7 @@ def trait_table(traits):
     return "".join(out)
 
 
-def section_html(region, locus, region_row, sites, traits, divs, lo, hi, n_samples):
+def section_html(region, locus, region_row, sites, traits, divs, lo, hi, n_samples, atlas_counts):
     start, end = int(region_row["start"]), int(region_row["end"])
     window = f"{int(sites[lo]['pos']):,} - {int(sites[hi - 1]['pos']):,}"
     return f"""
@@ -475,6 +561,13 @@ def section_html(region, locus, region_row, sites, traits, divs, lo, hi, n_sampl
   (PLINK <code>--fill-missing-a2</code>); it is not imputation and shows what is gained by using a reference panel.</p>
   {divs['accuracy_maf']}
   {divs['accuracy_pop']}
+  <h3>Who carries the trait-associated allele?</h3>
+  <p class="lead">Each row is a variant with a published association, grouped by trait category (bar colour on the right) and ordered by evidence.
+  Dots show how common the reported effect allele is in each super-population; a long grey span means the allele is common in some
+  ancestries and rare in others, which is why association results do not transfer evenly between populations.
+  {atlas_counts[0]} variants shown{f"; {atlas_counts[1]} more could not be placed (filtered out by QC or allele mismatch)" if atlas_counts[1] else ""}.
+  Frequencies describe populations, not individuals, and the associations are tendencies, not diagnoses.</p>
+  {divs.get('atlas', '')}
   <h3>Reported associations in this window</h3>
   <p class="lead">From the GWAS Catalog. Associations describe statistical tendencies in populations, such as how much coffee people report drinking,
   not what an individual can or cannot do.</p>
