@@ -231,3 +231,13 @@ rejected, and any bug or wrong assumption caught (by either of us).
   so the page never says more or less of anything.
 - Disease-like traits (alcohol use disorder, dependence, liver disease, allergy, hypertension diet) are left out of the client page.
 - README: removed the Design decisions section on request; the reasoning stays in this log.
+
+## Direction and automatic wording
+- The summary per category needs the direction of each finding (effect allele raises or lowers the trait). The GWAS Catalog v2 `beta` text
+  ("unit increase"/"decrease") and `or_per_copy_num` provide it; `scripts/gwas_region_scan.py` now writes a `direction` column, and a
+  `description` column taken from the EFO ontology (OLS) so trait explanations are not hand-written.
+- The catalog API timed out repeatedly on large traits (alcohol drinking, insomnia, taste liking). Parallel requests made it worse; fetching
+  two traits at a time with smaller pages and a per-trait cache completed. Expect the full scan to take tens of minutes.
+- The per-category verdict uses the trait with the most directional findings in that category (no hand-picked regexes). Interaction studies
+  ("x environments") and disease-like traits are excluded from the client page. A verdict needs at least 2 variants with a stated direction.
+- The page text is templates filled from the data: gene, copies, trait name, ontology description, the study's own wording, direction, p-value.

@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+from collections import defaultdict
 import glob
 import gzip
 import html
@@ -23,23 +24,7 @@ CATEGORIES = [
 ]
 PER_CATEGORY = 4
 # Disease-like or clinical traits are left out of the client page, which is about everyday tendencies only.
-EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease", re.I)
-EXPLAINERS = [
-    (r"cups of coffee", "how many cups of coffee people say they drink per day"),
-    (r"coffee consumption", "how much coffee people say they drink"),
-    (r"tea consumption", "how much tea people say they drink"),
-    (r"caffeine", "how the body processes caffeine (levels of caffeine breakdown products in blood)"),
-    (r"alcohol sensitivity", "flushing and discomfort after drinking alcohol"),
-    (r"alcohol", "how much alcohol people say they drink"),
-    (r"chronotype", "whether people are naturally morning or evening types"),
-    (r"insomnia", "difficulty falling or staying asleep"),
-    (r"bitter", "how much people drink bitter beverages (such as coffee, tea or beer)"),
-    (r"sugar|sweet", "how often people choose sugary or sweet drinks and foods"),
-    (r"taste liking", "how much people like certain foods and tastes"),
-    (r"fish", "how much fish people say they eat"),
-    (r"juice", "how much fruit juice people say they drink"),
-    (r"diet", "general food choices and eating habits"),
-]
+EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease|\bx\b|interaction|environment|pressure|cancer", re.I)
 INK, INK2 = "#0b0b0b", "#52525b"
 
 
@@ -93,11 +78,11 @@ def clean_trait(text):
     return text
 
 
-def explain(trait):
-    for pattern, text in EXPLAINERS:
-        if re.search(pattern, trait, re.I):
-            return text
-    return trait.lower()
+def first_sentence(text, limit=170):
+    text = (text or "").strip()
+    end = text.find(". ")
+    text = text[: end + 1] if end != -1 else text
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 def strength(pval):
@@ -116,6 +101,101 @@ def wedge(cx, cy, r0, r1, a0, a1):
     x2, y2 = polar(cx, cy, r0, a1)
     x3, y3 = polar(cx, cy, r0, a0)
     return f"M{x0:.1f},{y0:.1f} A{r1},{r1} 0 0 1 {x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f} A{r0},{r0} 0 0 0 {x3:.1f},{y3:.1f} Z"
+
+
+VESSEL_COLOR = {"Coffee and caffeine": "#7b4a2a", "Alcohol": "#e09a12", "Sleep and chronotype": "#5b5bd6",
+                "Taste and food liking": "#ee7fac", "Diet and intake": "#00a37f"}
+VESSEL_SHAPE = {
+    "Coffee and caffeine": ("M45,70 H135 V150 Q135,172 113,172 H67 Q45,172 45,150 Z", "M135,88 H152 Q170,88 170,110 Q170,134 152,134 H135", (45, 70, 90, 102)),
+    "Alcohol": ("M52,32 H148 L138,166 Q100,176 62,166 Z", "", (52, 32, 96, 144)),
+    "Sleep and chronotype": ("M118,30 A72,72 0 1 0 170,128 A58,58 0 1 1 118,30 Z", "", (28, 30, 142, 142)),
+    "Taste and food liking": ("M62,56 H138 Q150,56 150,70 V150 Q150,172 128,172 H72 Q50,172 50,150 V70 Q50,56 62,56 Z", "M60,42 H140", (50, 56, 100, 116)),
+    "Diet and intake": ("M30,92 H170 A70,70 0 0 1 30,92 Z", "M62,176 H138", (30, 92, 140, 70)),
+}
+
+
+def verdict_for(category, candidates, copies_of):
+    """Net lean of the carried variants for one category.
+
+    Uses the trait with the most directional findings in the category; the direction comes from the catalog
+    (effect allele raises or lowers the measured trait), so no wording is chosen by hand.
+    """
+    groups = defaultdict(dict)
+    for t in candidates:
+        if (t["category"] != category or t.get("direction") not in ("1", "-1")
+                or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])):
+            continue
+        try:
+            pval = float(t["p_value"])
+        except ValueError:
+            continue
+        key = clean_trait(t["trait"])
+        if t["rsid"] not in groups[key] or pval < groups[key][t["rsid"]][0]:
+            groups[key][t["rsid"]] = (pval, t)
+    best_trait, best_items = None, {}
+    for trait, items in groups.items():
+        known = [(p_, t) for p_, t in items.values() if copies_of(t) is not None]
+        if len(known) > len(best_items):
+            best_trait, best_items = trait, dict((t["rsid"], (p_, t)) for p_, t in known)
+    if len(best_items) < 2:
+        return dict(level=0, text=None, up=None, down=None, chips=[], known=0, lean=0, trait=None)
+    ranked = sorted(best_items.values(), key=lambda v: v[0])[:8]
+    up_copies = down_copies = 0
+    chips = []
+    for pval, t in ranked:
+        c = copies_of(t)
+        sign = int(t["direction"])
+        up_copies += c if sign > 0 else 0
+        down_copies += c if sign < 0 else 0
+        gene = t["mapped_genes"].split(",")[0] if t["mapped_genes"] else t["rsid"]
+        chips.append((gene, c, sign))
+    net = (up_copies - down_copies) / (2 * len(ranked))
+    mag = abs(net)
+    if mag < 0.15:
+        text = f"No clear tendency in {best_trait}."
+    else:
+        word = "slight" if mag < 0.4 else "moderate" if mag < 0.7 else "clear"
+        text = f"A {word} tendency towards {'higher' if net > 0 else 'lower'} {best_trait}."
+    return dict(level=(max(mag, 0.3) if mag >= 0.15 else 0), text=text, up=up_copies, down=down_copies, chips=chips, known=len(ranked), lean=net, trait=best_trait)
+
+
+def vessel(category, level, uid):
+    outline, extra, (bx, by, bw, bh) = VESSEL_SHAPE[category]
+    color = VESSEL_COLOR[category]
+    shown = max(level, 0.06) if level > 0 else 0
+    top = by + bh * (1 - shown)
+    parts = [f"<svg viewBox='0 0 200 200' role='img' xmlns='http://www.w3.org/2000/svg'><defs><clipPath id='{uid}'><path d='{outline}'/></clipPath></defs>",
+             f"<path d='{outline}' fill='#fff'/>"]
+    if shown:
+        parts.append(f"<g clip-path='url(#{uid})'><rect class='liquid' x='{bx - 6}' y='{top:.1f}' width='{bw + 12}' height='{bh * shown + 8:.1f}' fill='{color}' fill-opacity='.85'/></g>")
+    if category == "Coffee and caffeine" and shown:
+        for k, x in enumerate((78, 98, 118)):
+            parts.append(f"<path class='steam' d='M{x},58 q-7,-10 0,-20 q7,-10 0,-20' stroke='{color}' stroke-opacity='.45' stroke-width='3' fill='none' stroke-linecap='round' style='animation-delay:{k * .5}s'/>")
+    if category == "Alcohol" and shown:
+        parts.append(f"<g clip-path='url(#{uid})'><rect x='40' y='{top - 9:.1f}' width='120' height='12' rx='6' fill='#fff' fill-opacity='.9'/></g>")
+    parts.append(f"<path d='{outline}' fill='none' stroke='{color}' stroke-width='5' stroke-linejoin='round'/>")
+    if extra:
+        parts.append(f"<path d='{extra}' fill='none' stroke='{color}' stroke-width='5' stroke-linecap='round'/>")
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def verdict_card(category, label, verdict):
+    color = VESSEL_COLOR[category]
+    if verdict["text"] is None:
+        body = ("<p class='verdict'>No single direction to report.</p><p class='small'>The studies for this group do not state whether "
+                "each variant raises or lowers the trait, so the cards below are the better guide.</p>")
+        level = 0
+    else:
+        body = (f"<p class='verdict'>{html.escape(verdict['text'])}</p>"
+                f"<p class='small'>Based on {verdict['known']} variants whose studies state a direction: you carry {verdict['up']} copies pointing up "
+                f"and {verdict['down']} pointing down.</p>")
+        level = verdict["level"]
+    chips = "".join(f"<span class='gchip{' on' if c else ''}'>{html.escape(g)} {'&uarr;' if sg > 0 else '&darr;'}{'&times;' + str(c) if c else ' &ndash;'}</span>"
+                    for g, c, sg in verdict["chips"])
+    uid = "v" + str(zlib.crc32(category.encode()))
+    return (f"<div class='vcard'><div class='vessel'>{vessel(category, level, uid)}</div><h3>{html.escape(label)}</h3>{body}"
+            f"<div class='gchips'>{chips}</div></div>")
 
 
 def group_ring(rows, color):
@@ -218,9 +298,9 @@ def card(row, color):
     return (f"<div class='item'><div class='head'>{dots}<div><b>{html.escape(row['gene'] or row['rsid'])}</b> "
             f"<span class='muted'>{html.escape(row['rsid'])}</span></div></div>{badge}"
             f"<p class='trait'>{html.escape(row['trait'].capitalize())}</p>"
-            f"<p class='small'>Researchers studied <b>{html.escape(row['study'])}</b> and found that people who carry the "
-            f"<b>{html.escape(row['effect'])}</b> version of this spot in the DNA differ, on average, from people who do not. "
-            f"This cannot tell what it means for one person. Strength of the finding: <b>{row['strength']}</b>.</p>{share}"
+            f"<p class='small'>{html.escape(row['description'])}{' ' if row['description'] else ''}In the study this was recorded as "
+            f"<b>&ldquo;{html.escape(row['reported'])}&rdquo;</b>. People who carry the <b>{html.escape(row['effect'])}</b> version of this spot "
+            f"{html.escape(row['direction_text'])}. This cannot tell what it means for one person. Strength of the finding: <b>{row['strength']}</b>.</p>{share}"
             f"<p class='src'><a href='https://pubmed.ncbi.nlm.nih.gov/{row['pmid']}/' target='_blank' rel='noopener'>Original study (PubMed {row['pmid']})</a></p></div>")
 
 
@@ -243,6 +323,10 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 @keyframes drift{{from{{transform:translateY(7px)}}to{{transform:translateY(-9px)}}}}
 .liquid{{transform-box:fill-box;transform-origin:bottom;animation:fill 1.6s ease-out both}} @keyframes fill{{from{{transform:scaleY(0)}}to{{transform:scaleY(1)}}}}
 @media (prefers-reduced-motion:reduce){{.bub,.liquid{{animation:none}}}}
+.vgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:14px}}
+.vcard{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:18px 20px}} .vcard h3{{margin:6px 0 4px;font-size:18px}} .vessel svg{{width:170px;height:170px;display:block;margin:0 auto}}
+.verdict{{font-size:17px;font-weight:700;margin:4px 0}} .gchips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}} .gchip{{font-size:12px;padding:2px 9px;border-radius:99px;background:#eeeef2;color:var(--ink2)}} .gchip.on{{background:#0b0b0b;color:#fff}}
+@keyframes steam{{0%{{opacity:0;transform:translateY(6px)}}50%{{opacity:1}}100%{{opacity:0;transform:translateY(-8px)}}}} .steam{{animation:steam 3s ease-in-out infinite}}
 .chips{{display:flex;gap:10px;flex-wrap:wrap}} .chip{{background:#fff;border:1px solid #ececf0;border-radius:14px;padding:10px 16px;font-size:14px;color:var(--ink2)}} .chip b{{display:block;font-size:20px;color:var(--ink)}} .ring{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:6px;margin:12px 0 4px}} .ring svg{{width:100%;max-width:760px;display:block;margin:0 auto}}
 .badge{{display:inline-block;margin-top:10px;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:600}} .badge.on{{color:#fff}} .badge.off{{background:#eeeef2;color:var(--ink2)}} h2.first{{margin-top:34px}}
 .note{{margin-top:48px;padding:20px 22px;background:#fff;border:1px solid #ececf0;border-left:4px solid #0b0b0b;border-radius:12px;color:var(--ink2);font-size:14px}}
@@ -253,15 +337,17 @@ a{{color:#1f6fe0}}
 <p class="lead">Published studies have linked small differences in DNA to everyday traits such as coffee, alcohol, sleep and taste.
 This page shows which of those differences you carry, how solid each finding is, and what the original studies looked at.</p>
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
-<h2 class="first">At a glance</h2>
-<p class="lead">Each glass is one DNA spot that studies link to a trait. <b>A glass full of bubbles means you carry the studied version on both copies,
-half full means one copy, and an empty glass means you do not carry it.</b></p>
-<div class="chips">{chips}</div>
-{sections}
+<h2 class="first">Your tendencies</h2>
+<p class="lead">For each group we added up the variants you carry whose studies say which way they push (&uarr; raises, &darr; lowers). The more the container fills,
+the more your variants lean the same way. These are tendencies seen across large groups of people. They say nothing about whether a food or drink is good or bad for you.</p>
+<div class="vgrid">{verdicts}</div>
 <h2>How solid are the findings</h2>
-<p class="lead">The same variants again. A longer spoke means the finding in the original study is statistically firmer (a smaller chance it is a fluke).
+<p class="lead">One spoke per variant. A longer spoke means the finding in the original study is statistically firmer (a smaller chance it is a fluke).
 It says nothing about how big the effect is or how much it matters for you.</p>
 <div class="wheel">{wheel}</div>
+<h2>The details behind each variant</h2>
+{sections}
+
 <div class="note"><b>Please read.</b> These are statistical tendencies seen in large groups of people. They do not say what you can or cannot eat or drink,
 how you will behave, or anything about your health, and many other genes, habits and surroundings matter far more. Nothing here is medical advice or a diagnosis.
 Data: 1000 Genomes Project (public reference sample); associations from the GWAS Catalog.</div>
@@ -279,19 +365,40 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
                 share = carrier_share(site, t["effect_allele"], population)[0]
                 rows_by_category[category].append(dict(
                     pval=pval, gene=(t["mapped_genes"].split(",")[0] if t["mapped_genes"] else ""), rsid=t["rsid"],
-                    trait=clean_trait(t["trait"]), study=explain(t["trait"]), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
+                    trait=clean_trait(t["trait"]), description=first_sentence(t.get("description", "")), reported=t["reported_trait"].split("; ")[0] or t["trait"],
+                    direction_text={"1": "tend to score higher", "-1": "tend to score lower"}.get(t.get("direction"), "differ, on average, from people who do not"), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
                     copies=effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"]),
                     share=share, ancestry=POP_NAME[population]))
     for category in rows_by_category:
         rows_by_category[category] = sorted(rows_by_category[category], key=lambda r: r["pval"])[:PER_CATEGORY]
+    verdicts = []
+    for category, label, color in CATEGORIES:
+        pooled = []
+        for region, sites in sites_by_region.items():
+            by_pos = {int(x["pos"]): x for x in sites}
+            sample = matrices_by_region[region][sample_row["sample"]]
+
+            def copies_of(t, by_pos=by_pos, sample=sample):
+                site = by_pos.get(int(t["pos"]))
+                if not site or t["effect_allele"] not in (site["ref"], site["alt"]):
+                    return None
+                return effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"])
+            verdicts.append((category, verdict_for(category, traits_by_region[region], copies_of)))
+    merged = {}
+    for category, v in verdicts:
+        cur = merged.get(category)
+        if cur is None or v["known"] > cur["known"]:
+            merged[category] = v
     sections = []
     for category, label, color in CATEGORIES:
         rows = rows_by_category[category]
         if rows:
-            sections.append(f"<h2><i style='background:{color}'></i>{html.escape(label)}</h2><div class='ring'>{group_ring(rows, color)}</div><div class='grid'>"
+            sections.append(f"<h2><i style='background:{color}'></i>{html.escape(label)}</h2><div class='grid'>"
                             + "".join(card(r, color) for r in rows) + "</div>")
     with open(out_path, "w") as out:
-        out.write(PAGE.format(wheel=wheel(rows_by_category), chips="".join(f"<div class='chip'><b style='color:{c}'>{sum(1 for r in rows_by_category[k] if r['copies'])} of {len(rows_by_category[k])}</b>{html.escape(l)}</div>" for k, l, c in CATEGORIES if rows_by_category[k]), sections="".join(sections), sample=html.escape(sample_row["sample"]),
+        out.write(PAGE.format(wheel=wheel(rows_by_category),
+                              verdicts="".join(verdict_card(c, l, merged[c]) for c, l, _ in CATEGORIES),
+                              sections="".join(sections), sample=html.escape(sample_row["sample"]),
                               ancestry_name=POP_NAME[population]))
 
 

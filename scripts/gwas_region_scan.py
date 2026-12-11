@@ -55,6 +55,37 @@ def pages(url_base, params, page_size=500, max_pages=60):
         time.sleep(0.07)
 
 
+def direction(assoc):
+    """+1 / -1 when the catalog states that the effect allele raises / lowers the trait, else empty."""
+    beta = (assoc.get("beta") or "").lower()
+    if "increase" in beta:
+        return "1"
+    if "decrease" in beta:
+        return "-1"
+    odds = assoc.get("or_per_copy_num")
+    try:
+        return "1" if float(odds) > 1 else "-1" if float(odds) < 1 else ""
+    except (TypeError, ValueError):
+        return ""
+
+
+OLS = "https://www.ebi.ac.uk/ols4/api/ontologies/efo/terms"
+_descriptions = {}
+
+
+def describe(efo_id):
+    """Ontology definition of a trait (EFO), cached; empty string when none is published."""
+    if efo_id not in _descriptions:
+        try:
+            data = get_json(f"{OLS}?{urllib.parse.urlencode({'short_form': efo_id})}")
+            terms = data.get("_embedded", {}).get("terms", [])
+            text = terms[0].get("description") if terms else None
+            _descriptions[efo_id] = (text[0] if isinstance(text, list) and text else text or "")
+        except Exception:
+            _descriptions[efo_id] = ""
+    return _descriptions[efo_id]
+
+
 def category(trait):
     for name, pattern in CATEGORIES:
         if pattern.search(trait):
@@ -80,11 +111,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--regions", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--only-traits-from", help="existing output TSV; re-query only the traits it contains")
     args = parser.parse_args()
 
     regions = read_regions(args.regions)
     rows = {}
+    known = None
+    if args.only_traits_from:
+        with open(args.only_traits_from, newline="") as handle:
+            known = {row["trait"] for row in csv.DictReader(handle, delimiter="\t")}
     for efo_id, trait in selected_traits():
+        if known is not None and trait not in known:
+            continue
         for data in pages(f"{API}/associations", {"efo_id": efo_id, "show_child_traits": "false"}):
             if not (isinstance(data, dict) and "page" in data):
                 continue
@@ -106,10 +144,11 @@ def main():
                                     "reported_trait": "; ".join(assoc.get("reported_trait", [])),
                                     "p_value": assoc.get("p_value", ""), "pubmed_id": assoc.get("pubmed_id", ""),
                                     "accession_id": assoc.get("accession_id", ""),
+                                    "direction": direction(assoc), "description": describe(efo_id),
                                     "mapped_genes": ",".join(assoc.get("mapped_genes", [])),
                                 }
     columns = ["region", "locus", "chrom", "pos", "rsid", "effect_allele", "category", "trait",
-               "reported_trait", "p_value", "pubmed_id", "accession_id", "mapped_genes"]
+               "reported_trait", "p_value", "pubmed_id", "accession_id", "direction", "description", "mapped_genes"]
     with open(args.out, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns, delimiter="\t")
         writer.writeheader()
