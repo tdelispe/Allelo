@@ -24,7 +24,7 @@ CATEGORIES = [
 ]
 PER_CATEGORY = 4
 # Disease-like or clinical traits are left out of the client page, which is about everyday tendencies only.
-EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease|\bx\b|interaction|environment|pressure|cancer", re.I)
+EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease|\bx\b|interaction|environment|pressure|cancer|metabolite|caffeine$|levels", re.I)
 INK, INK2 = "#0b0b0b", "#52525b"
 
 
@@ -341,7 +341,7 @@ def chapters(category, per_region):
         for word in re.findall(r"[a-z]+", trait.lower().replace("non-alcoholic", "nonalcoholic")):
             if len(word) >= 4 and word not in stop:
                 stems[word[:5]].append(trait)
-    for traits_with_stem in stems.values():
+    for traits_with_stem in (stems.values() if category == "Taste and food liking" else []):
         for other in traits_with_stem[1:]:
             parent[find(other)] = find(traits_with_stem[0])
     merged = defaultdict(lambda: dict(items={}, traits=[]))
@@ -451,35 +451,42 @@ def legend_note():
 
 
 def chapter_card(ch, color):
-    direction_known = ch["n"] > 0
-    if not direction_known:
-        result = "<p class='result'>The studies do not say which way these variants push, so there is no summary for this topic.</p>"
+    n_total = len(ch["rows"])
+    carried_total = sum(1 for r in ch["rows"] if r["copies"])
+    studied_as = html.escape(ch["reported"].split(", ")[0])
+    if not ch["n"]:
+        result = "No direction is stated by the studies, so there is no lean to show."
+        marker = None
     elif not ch["carried"]:
-        result = "<p class='result'>Your result: you carry none of the variants studied for this, so no tendency applies to you.</p>"
+        result = "You carry none of the variants studied here, so this does not apply to you."
+        marker = None
     else:
         mag = abs(ch["lean"])
-        up = ch["lean"] > 0
-        name = html.escape(ch["label"].lower())
-        if re.search(r"consumption|cups|intake", ch["trait"], re.I):
-            direction = f"to consume <b>{'more' if up else 'less'}</b> {html.escape(short_name(ch['trait']).lower())}"
+        if mag < 0.15:
+            result = "No clear lean either way."
+            marker = 0.5
         else:
-            direction = f"towards a <b>{'higher' if up else 'lower'}</b> score for {name}"
-        strength_word = "no clear tendency" if mag < 0.15 else ("a slight tendency" if mag < 0.4 else "a moderate tendency" if mag < 0.7 else "a clear tendency")
-        result = (f"<p class='result'>Your result: {strength_word} {direction if mag >= 0.15 else 'either way'}.</p>")
+            word = "slight" if mag < 0.4 else "moderate" if mag < 0.7 else "clear"
+            result = f"A {word} lean towards <b>{'more' if ch['lean'] > 0 else 'less'}</b> of &ldquo;{studied_as}&rdquo;."
+            marker = (ch["lean"] + 1) / 2
+    meter = ("" if marker is None else
+             f"<div class='meter'><span>less</span><div class='track'><i class='mid'></i><b style='left:{marker * 100:.0f}%;background:{color}'></b></div><span>more</span></div>")
     sure = 3 if ch["pval"] < 1e-30 else 2 if ch["pval"] < 1e-15 else 1
     pips = "".join(f"<i class='pip{' on' if k < sure else ''}'></i>" for k in range(3))
-    rows = []
+    chips = []
     for r in ch["rows"]:
         t = r["t"]
         gene = (t["mapped_genes"].split(",")[0] if t["mapped_genes"] else "") or t["rsid"]
-        have = (f"<span class='badge on' style='background:{color}'>you have {r['copies']} of 2</span>" if r["copies"]
-                else "<span class='badge off'>you do not have it</span>")
-        push = {1: "pushes towards more/higher", -1: "pushes towards less/lower", 0: "direction not stated"}[r["direction"]]
-        rows.append(f"<li><b>{html.escape(gene)}</b> <span class='muted'>{html.escape(t['rsid'])}</span> {have}"
-                    f"<div class='small'>Your letters at this spot: <b>{html.escape(r['letters'])}</b>. The studied version is <b>{html.escape(t['effect_allele'])}</b> and it {push}.</div></li>")
-    return (f"<div class='chap'><h3>{html.escape(ch['label'])}</h3>"
-            f"<p class='small'>{html.escape(ch['description'])}{' ' if ch['description'] else ''}In the studies it was measured as <b>&ldquo;{html.escape(ch['reported'])}&rdquo;</b>.</p>"
-            f"{result}<p class='small'>How sure are the researchers: {pips}</p><ul class='vars'>{''.join(rows)}</ul></div>")
+        on = " on" if r["copies"] else ""
+        style = f" style='background:{color};border-color:{color}'" if r["copies"] else ""
+        arrow = {1: "&uarr;", -1: "&darr;", 0: ""}[r["direction"]]
+        chips.append(f"<span class='vchip{on}'{style} title='{html.escape(t['rsid'])}: your letters {html.escape(r['letters'])}; studied version {html.escape(t['effect_allele'])}'>"
+                     f"{html.escape(gene)} <small>{html.escape(r['letters'])}</small> {arrow}</span>")
+    return (f"<div class='item'><h3>{html.escape(ch['label'])}</h3><p class='muted'>Studied as &ldquo;{studied_as}&rdquo;</p>"
+            f"<p class='result'>{result}</p>{meter}"
+            f"<p class='small'>You carry the studied version in <b>{carried_total} of {n_total}</b> spots.</p>"
+            f"<div class='vchips'>{''.join(chips)}</div>"
+            f"<p class='small'>How sure are the researchers: {pips}</p></div>")
 
 
 def card(row, color):
@@ -535,6 +542,8 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .vcard{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:18px 20px}} .vcard h3{{margin:6px 0 4px;font-size:18px}} .vessel svg{{width:170px;height:170px;display:block;margin:0 auto}}
 .verdict{{font-size:17px;font-weight:700;margin:4px 0}} .gchips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}} .gchip{{font-size:12px;padding:2px 9px;border-radius:99px;background:#eeeef2;color:var(--ink2)}} .gchip.on{{background:#0b0b0b;color:#fff}}
 @keyframes steam{{0%{{opacity:0;transform:translateY(6px)}}50%{{opacity:1}}100%{{opacity:0;transform:translateY(-8px)}}}} .steam{{animation:steam 3s ease-in-out infinite}}
+.meter{{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin:8px 0}} .track{{position:relative;flex:1;height:8px;background:#eeeef2;border-radius:6px}} .track .mid{{position:absolute;left:50%;top:-3px;width:2px;height:14px;background:#c2c2c8}} .track b{{position:absolute;top:-4px;width:16px;height:16px;border-radius:50%;margin-left:-8px;border:3px solid #fff;box-shadow:0 0 0 1px #c2c2c8}}
+.vchips{{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}} .vchip{{font-size:12px;padding:3px 10px;border-radius:99px;border:1.5px solid #d4d4da;color:var(--ink2);background:#fff}} .vchip.on{{color:#fff}} .vchip small{{opacity:.8}}
 .chap{{border:1px solid #ececf0;border-radius:16px;padding:16px 20px;margin:12px 0}} .chap h3{{margin:0 0 4px;font-size:18px}} .result{{font-size:16px;font-weight:700;margin:8px 0 4px}} .vars{{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}} .vars li{{background:#fafaf8;border-radius:12px;padding:10px 12px}}
 .explain{{background:#fff;border:1px solid #ececf0;border-left:4px solid #257de0;border-radius:12px;padding:14px 18px;margin:16px 0;color:var(--ink2);font-size:15px}}
 .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}} .pip{{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e1e1e8;margin-right:4px}} .pip.on{{background:#0b0b0b}}
@@ -638,7 +647,7 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
                       f"<p class='verdict'>{html.escape(text)}</p></div>")
             heading = ""
         sections.append(f"<div class='panel'><h2><i style='background:{color}'></i>{html.escape(label)}</h2>{heading}"
-                        f"<div class='figure'>{figure}</div>" + "".join(chapter_card(c, color) for c in chaps) + "</div>")
+                        f"<div class='figure'>{figure}</div><div class='grid'>" + "".join(chapter_card(c, color) for c in chaps) + "</div></div>")
     with open(out_path, "w") as out:
         out.write(PAGE.format(wheel=wheel(rows_by_category), sections="".join(sections),
                               sample=html.escape(sample_row["sample"]), ancestry_name=POP_NAME[population]))
