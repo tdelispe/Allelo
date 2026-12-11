@@ -241,3 +241,12 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - The per-category verdict uses the trait with the most directional findings in that category (no hand-picked regexes). Interaction studies
   ("x environments") and disease-like traits are excluded from the client page. A verdict needs at least 2 variants with a stated direction.
 - The page text is templates filled from the data: gene, copies, trait name, ontology description, the study's own wording, direction, p-value.
+
+## Client report: one chapter per trait
+- Cards were per variant, which hid the conclusion. The page now has one chapter per trait ("insomnia", "chronotype", ...): what it is
+  (EFO description), how the studies measured it, the combined result for this person, then the variants behind it with the person's own letters.
+- Related traits are merged automatically when they share a word stem (sugar / sweet / sugar-sweetened beverage, coffee / cups of coffee).
+- Found while checking: most catalog hits for "alcohol drinking" in these loci are gene-by-environment interaction studies about blood pressure
+  or cholesterol. They were previously shown as alcohol findings, which was wrong. They are now filtered out, so the alcohol panel has few
+  entries and says so rather than inventing a tendency.
+- An explainer box describes gene, variant and the two copies in one paragraph.

@@ -301,13 +301,20 @@ def icon_for(trait):
     return "&#9679;"
 
 
-def dimensions(category, per_region):
-    """One entry per trait in the category: net lean of the carried variants and how many you carry."""
+LABELS = {"diet": "Overall eating pattern", "chronotype": "Chronotype (morning or evening person)"}
+
+
+def chapter_label(trait):
+    key = re.sub(r"\b(consumption|measurement)\b", "", trait, flags=re.I).strip().lower()
+    return LABELS.get(key, short_name(trait))
+
+
+def chapters(category, per_region):
+    """One chapter per trait in the category, combining every variant studied for it."""
     groups = defaultdict(dict)
-    for candidates, copies_of in per_region:
+    for candidates, copies_of, letters_of in per_region:
         for t in candidates:
-            if (t["category"] != category or t.get("direction") not in ("1", "-1")
-                    or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])):
+            if (t["category"] != category or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])):
                 continue
             copies = copies_of(t)
             try:
@@ -317,16 +324,56 @@ def dimensions(category, per_region):
             if copies is None:
                 continue
             key = clean_trait(t["trait"])
-            if t["rsid"] not in groups[key] or pval < groups[key][t["rsid"]][0]:
-                groups[key][t["rsid"]] = (pval, int(t["direction"]), copies)
-    dims = []
+            if t["rsid"] not in groups[key] or pval < groups[key][t["rsid"]]["pval"]:
+                groups[key][t["rsid"]] = dict(pval=pval, t=t, copies=copies, letters=letters_of(t),
+                                              direction=int(t["direction"]) if t.get("direction") in ("1", "-1") else 0)
+    # Traits that share a word stem (sweet / sugar-sweetened, coffee / cups of coffee) are shown as one chapter.
+    stop = {"consumption", "measurement", "beverage", "beverages", "drinks", "drink", "intake", "cups", "food", "foods", "per", "liking", "day"}
+    parent = {t: t for t in groups}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    stems = defaultdict(list)
+    for trait in groups:
+        for word in re.findall(r"[a-z]+", trait.lower().replace("non-alcoholic", "nonalcoholic")):
+            if len(word) >= 4 and word not in stop:
+                stems[word[:5]].append(trait)
+    for traits_with_stem in stems.values():
+        for other in traits_with_stem[1:]:
+            parent[find(other)] = find(traits_with_stem[0])
+    merged = defaultdict(lambda: dict(items={}, traits=[]))
     for trait, items in groups.items():
-        n = len(items)
-        up = sum(c for _, d, c in items.values() if d > 0)
-        down = sum(c for _, d, c in items.values() if d < 0)
-        carried = sum(1 for _, _, c in items.values() if c)
-        dims.append(dict(trait=trait, label=short_name(trait), n=n, carried=carried, lean=(up - down) / (2 * n)))
-    return dims
+        entry = merged[find(trait)]
+        entry["traits"].append(trait)
+        for rsid, row in items.items():
+            if rsid not in entry["items"] or row["pval"] < entry["items"][rsid]["pval"]:
+                entry["items"][rsid] = row
+    out = []
+    for root, entry in merged.items():
+        rows = sorted(entry["items"].values(), key=lambda r: r["pval"])[:6]
+        directional = [r for r in rows if r["direction"]]
+        n = len(directional)
+        up = sum(r["copies"] for r in directional if r["direction"] > 0)
+        down = sum(r["copies"] for r in directional if r["direction"] < 0)
+        best = rows[0]["t"]
+        label_trait = max(entry["traits"], key=lambda tr: len(groups[tr]))
+        reported = list(dict.fromkeys((r["t"]["reported_trait"].split("; ")[0] or r["t"]["trait"]) for r in rows))[:3]
+        out.append(dict(trait=label_trait, label=chapter_label(label_trait) if len(entry["traits"]) == 1 else min((short_name(tr) for tr in entry["traits"]), key=len),
+                        n=n, carried=sum(1 for r in directional if r["copies"]), lean=(up - down) / (2 * n) if n else 0.0, rows=rows,
+                        description=first_sentence(best.get("description", ""), 230), reported=", ".join(reported), pval=best_p(rows),
+                        members=entry["traits"]))
+    return sorted(out, key=lambda c: (-len(c["rows"]), c["label"]))
+
+
+def best_p(rows):
+    return min(r["pval"] for r in rows)
+
+
+def dimensions(category, per_region):
+    return [c for c in chapters(category, per_region) if c["n"]]
 
 
 def fill_fraction(dim):
@@ -403,6 +450,38 @@ def legend_note():
             "The fuller the shape, the more of your variants point the same way.</p>")
 
 
+def chapter_card(ch, color):
+    direction_known = ch["n"] > 0
+    if not direction_known:
+        result = "<p class='result'>The studies do not say which way these variants push, so there is no summary for this topic.</p>"
+    elif not ch["carried"]:
+        result = "<p class='result'>Your result: you carry none of the variants studied for this, so no tendency applies to you.</p>"
+    else:
+        mag = abs(ch["lean"])
+        up = ch["lean"] > 0
+        name = html.escape(ch["label"].lower())
+        if re.search(r"consumption|cups|intake", ch["trait"], re.I):
+            direction = f"to consume <b>{'more' if up else 'less'}</b> {html.escape(short_name(ch['trait']).lower())}"
+        else:
+            direction = f"towards a <b>{'higher' if up else 'lower'}</b> score for {name}"
+        strength_word = "no clear tendency" if mag < 0.15 else ("a slight tendency" if mag < 0.4 else "a moderate tendency" if mag < 0.7 else "a clear tendency")
+        result = (f"<p class='result'>Your result: {strength_word} {direction if mag >= 0.15 else 'either way'}.</p>")
+    sure = 3 if ch["pval"] < 1e-30 else 2 if ch["pval"] < 1e-15 else 1
+    pips = "".join(f"<i class='pip{' on' if k < sure else ''}'></i>" for k in range(3))
+    rows = []
+    for r in ch["rows"]:
+        t = r["t"]
+        gene = (t["mapped_genes"].split(",")[0] if t["mapped_genes"] else "") or t["rsid"]
+        have = (f"<span class='badge on' style='background:{color}'>you have {r['copies']} of 2</span>" if r["copies"]
+                else "<span class='badge off'>you do not have it</span>")
+        push = {1: "pushes towards more/higher", -1: "pushes towards less/lower", 0: "direction not stated"}[r["direction"]]
+        rows.append(f"<li><b>{html.escape(gene)}</b> <span class='muted'>{html.escape(t['rsid'])}</span> {have}"
+                    f"<div class='small'>Your letters at this spot: <b>{html.escape(r['letters'])}</b>. The studied version is <b>{html.escape(t['effect_allele'])}</b> and it {push}.</div></li>")
+    return (f"<div class='chap'><h3>{html.escape(ch['label'])}</h3>"
+            f"<p class='small'>{html.escape(ch['description'])}{' ' if ch['description'] else ''}In the studies it was measured as <b>&ldquo;{html.escape(ch['reported'])}&rdquo;</b>.</p>"
+            f"{result}<p class='small'>How sure are the researchers: {pips}</p><ul class='vars'>{''.join(rows)}</ul></div>")
+
+
 def card(row, color):
     copies = row["copies"]
     dots = "".join(f"<i class='bead{' on' if copies is not None and k < copies else ''}' style='--c:{color}'></i>" for k in range(2))
@@ -456,6 +535,8 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .vcard{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:18px 20px}} .vcard h3{{margin:6px 0 4px;font-size:18px}} .vessel svg{{width:170px;height:170px;display:block;margin:0 auto}}
 .verdict{{font-size:17px;font-weight:700;margin:4px 0}} .gchips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}} .gchip{{font-size:12px;padding:2px 9px;border-radius:99px;background:#eeeef2;color:var(--ink2)}} .gchip.on{{background:#0b0b0b;color:#fff}}
 @keyframes steam{{0%{{opacity:0;transform:translateY(6px)}}50%{{opacity:1}}100%{{opacity:0;transform:translateY(-8px)}}}} .steam{{animation:steam 3s ease-in-out infinite}}
+.chap{{border:1px solid #ececf0;border-radius:16px;padding:16px 20px;margin:12px 0}} .chap h3{{margin:0 0 4px;font-size:18px}} .result{{font-size:16px;font-weight:700;margin:8px 0 4px}} .vars{{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}} .vars li{{background:#fafaf8;border-radius:12px;padding:10px 12px}}
+.explain{{background:#fff;border:1px solid #ececf0;border-left:4px solid #257de0;border-radius:12px;padding:14px 18px;margin:16px 0;color:var(--ink2);font-size:15px}}
 .sw{{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}} .pip{{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e1e1e8;margin-right:4px}} .pip.on{{background:#0b0b0b}}
 .fillx{{transform-box:fill-box;transform-origin:left;animation:fx 1.4s ease-out both}} @keyframes fx{{from{{transform:scaleX(0)}}}} .fillr{{animation:fr 1.4s ease-out both}} @keyframes fr{{from{{opacity:0}}}}
 .panel{{background:#fff;border:1px solid #ececf0;border-radius:22px;padding:22px;margin:22px 0}} .panel h2{{margin-top:0}} .figure .vessel svg{{width:210px;height:210px}} .figure{{max-width:560px;margin:8px auto}} .figure svg{{width:100%;height:auto}}
@@ -471,6 +552,7 @@ This page shows which of those differences you carry, how solid each finding is,
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
 <h2 class="first">Your results</h2>
 <p class="lead">For each topic, the picture shows which way the variants you carry lean. Below it, one card per variant explains what it is and whether you have it. These are tendencies seen in large groups of people, not predictions and not advice.</p>
+<div class="explain"><b>New to this?</b> A <b>gene</b> is a stretch of DNA (for example FTO or CYP1A1). Inside genes there are single spots where people\'s DNA letters differ: some have an A, others a G. Such a spot is called a <b>variant</b>. Everyone has two copies of every spot, one from each parent. Studies compare many people to see whether having one letter instead of the other goes with a trait, and we show which letters you have.</div>
 {sections}
 <h2>How solid are the findings</h2>
 <p class="lead">One spoke per variant. A longer spoke means the finding in the original study is statistically firmer (a smaller chance it is a fluke).
@@ -528,27 +610,35 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
             if not site or t["effect_allele"] not in (site["ref"], site["alt"]):
                 return None
             return effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"])
-        per_region[region] = (traits_by_region[region], copies_of)
+
+        def letters_of(t, by_pos=by_pos, sample=sample):
+            site = by_pos[int(t["pos"])]
+            dosage = int(sample["truth"][int(site["index"])])
+            return " / ".join([site["ref"]] * (2 - dosage) + [site["alt"]] * dosage)
+        per_region[region] = (traits_by_region[region], copies_of, letters_of)
     sections = []
     for category, label, color in CATEGORIES:
         rows = rows_by_category[category]
         if not rows:
             continue
         if category == "Taste and food liking":
-            figure = taste_figure(dimensions(category, list(per_region.values()))) + legend_note()
+            chaps = chapters(category, list(per_region.values()))
+            figure = taste_figure([c for c in chaps if c["n"]]) + legend_note()
             heading = "<p class='lead'>Taste is many things at once. Each band of the tongue is one thing studies looked at.</p>"
         elif category == "Diet and intake":
-            figure = diet_figure(dimensions(category, list(per_region.values()))) + legend_note()
+            chaps = chapters(category, list(per_region.values()))
+            figure = diet_figure([c for c in chaps if c["n"]]) + legend_note()
             heading = "<p class='lead'>Each part of the ring is one food or drink habit that studies looked at.</p>"
         else:
             v = merged[category]
             uid = "v" + str(zlib.crc32(category.encode()))
             text = v["text"] or "No single direction to report."
+            chaps = chapters(category, list(per_region.values()))
             figure = (f"<div style='text-align:center'><div class='vessel'>{vessel(category, v['level'] if v['text'] else 0, uid)}</div>"
                       f"<p class='verdict'>{html.escape(text)}</p></div>")
             heading = ""
         sections.append(f"<div class='panel'><h2><i style='background:{color}'></i>{html.escape(label)}</h2>{heading}"
-                        f"<div class='figure'>{figure}</div><div class='grid'>" + "".join(card(r, color) for r in rows) + "</div></div>")
+                        f"<div class='figure'>{figure}</div>" + "".join(chapter_card(c, color) for c in chaps) + "</div>")
     with open(out_path, "w") as out:
         out.write(PAGE.format(wheel=wheel(rows_by_category), sections="".join(sections),
                               sample=html.escape(sample_row["sample"]), ancestry_name=POP_NAME[population]))
