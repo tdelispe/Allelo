@@ -16,8 +16,7 @@ process SAMTOOLS_MARKDUP {
     script:
     def prefix = meta.id
     def args   = task.ext.args ?: ''
-    // markdup needs mate information: name-sort -> fixmate -m -> coordinate-sort -> markdup.
-    // Pipes keep the intermediate files off disk.
+    // markdup requires mate tags: name-sort, fixmate -m, coordinate-sort, markdup (piped).
     """
     samtools sort -n -@ $task.cpus -T ${prefix}.nsort -u $bam \\
         | samtools fixmate -m -u - - \\

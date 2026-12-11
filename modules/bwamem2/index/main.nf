@@ -2,8 +2,7 @@ process BWAMEM2_INDEX {
     tag "$meta.id"
     label 'process_medium'
 
-    // NB: the bwa-mem2 2.3 binary still prints '2.2.1' (upstream did not bump it), so the
-    // version reported in versions.yml is the pinned conda/container version below.
+    // The bwa-mem2 2.3 binary reports version 2.2.1; versions.yml records the pinned version.
     conda 'bioconda::bwa-mem2=2.3'
     container 'biocontainers/bwa-mem2:2.3--he70b90d_0'
 

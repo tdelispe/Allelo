@@ -34,6 +34,10 @@ Report framing: associations are with habits/measurements ("tendency"), never "c
 each SNP shown with evidence (study, PMID, p-value); educational, not medical advice.
 GWAS scan script to be added under scripts/ (requires www.ebi.ac.uk).
 
+## Code style
+Code comments are production-grade: describe what and why of the code only. No conversation,
+decisions, debugging notes or references to DEVLOG/Snakemake in code. Those belong in DEVLOG/README.
+
 ## Licensing rule
 Only openly licensed data and tools; nothing restricted. Checked 2026-12-10 from
 conda package metadata: fastp, bwa-mem2, samtools, nf-test = MIT; bcftools, MultiQC,

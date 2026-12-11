@@ -2,8 +2,7 @@ process BWAMEM2_MEM {
     tag "$meta.id"
     label 'process_high'
 
-    // NB: the bwa-mem2 2.3 binary still prints '2.2.1' (upstream did not bump it), so the
-    // version reported in versions.yml is the pinned conda/container version below.
+    // The bwa-mem2 2.3 binary reports version 2.2.1; versions.yml records the pinned version.
     conda 'bioconda::bwa-mem2=2.3'
     container 'biocontainers/bwa-mem2:2.3--he70b90d_0'
 
@@ -17,7 +16,7 @@ process BWAMEM2_MEM {
 
     script:
     def prefix = meta.id
-    // The index files all start with the FASTA name; take it from any '.amb' file.
+    // The index prefix is the path of the .amb file without its extension.
     """
     INDEX=\$(find -L ./ -name "*.amb" | sed 's/\\.amb\$//')
 

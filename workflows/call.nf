@@ -13,7 +13,7 @@ include { BCFTOOLS_FILTER       } from '../modules/bcftools/filter/main'
 include { BCFTOOLS_STATS        } from '../modules/bcftools/stats/main'
 include { MULTIQC               } from '../modules/multiqc/main'
 
-// Turn all versions.yml files (one block per process) into a MultiQC custom-content table.
+// Converts the concatenated versions.yml files into a MultiQC custom-content table.
 def versionsToMultiqcYaml(String text) {
     def rows = []
     def proc = null
@@ -42,8 +42,7 @@ data: |
 
 workflow CALL {
     main:
-    // 1. samplesheet -> channel of [meta, reads]. In Nextflow the sample identity travels in
-    //    `meta` next to the files; Snakemake would use the {sample} wildcard instead.
+    // Samplesheet rows become [meta, reads] tuples.
     ch_reads = channel
         .fromList( samplesheetToList(params.input, "${projectDir}/assets/schema_input.json") )
         .map { sample, fastq_1, fastq_2 ->
@@ -51,7 +50,7 @@ workflow CALL {
             [ meta, fastq_2 ? [ fastq_1, fastq_2 ] : [ fastq_1 ] ]
         }
 
-    // 2. reference: a single item, wrapped as a value channel so every sample can reuse it
+    // Reference as a value channel, reusable by every sample.
     ch_fasta = channel.value( [ [ id: 'genome' ], file(params.fasta, checkIfExists: true) ] )
 
     ch_versions = channel.empty()
@@ -80,7 +79,7 @@ workflow CALL {
         .map { f -> versionsToMultiqcYaml( f.text ) }
         .collectFile( name: 'software_versions_mqc.yml' )
 
-    // 3. one MultiQC report for all samples: mix every QC file, then collect into one list
+    // QC inputs for a single MultiQC report across all samples.
     ch_multiqc_files = channel.empty().mix(
         FASTP.out.json.map { meta, f -> f },
         SAMTOOLS_FLAGSTAT.out.flagstat.map { meta, f -> f },

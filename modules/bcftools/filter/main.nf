@@ -14,7 +14,7 @@ process BCFTOOLS_FILTER {
 
     script:
     def prefix = meta.id
-    // Keep records that pass the expression. Thresholds are a starting point (see DEVLOG).
+    // Retain records with QUAL >= params.min_qual and FORMAT/DP >= params.min_dp.
     def args   = task.ext.args ?: "--include 'QUAL>=${params.min_qual} && FORMAT/DP>=${params.min_dp}'"
     """
     bcftools filter \\

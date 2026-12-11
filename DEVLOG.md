@@ -157,3 +157,8 @@ rejected, and any bug or wrong assumption caught (by either of us).
   when --filename is given. The process failed on the missing output; fixed.
 - Bug caught: the MULTIQC publishDir also copied versions.yml into results; restricted with a pattern.
 - Harmless: api.multiqc.info and www.nextflow.io are blocked here (update checks only).
+
+## Comment cleanup
+- You asked for production-quality code comments. I had left chat/decision-style comments
+  (see DEVLOG, NB:, Snakemake analogies) in modules and configs. Rewrote them as plain technical
+  comments and added a code-style rule to PLAN.md. Re-ran the test profile after the edit: success.

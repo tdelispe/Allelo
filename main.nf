@@ -5,7 +5,7 @@ include { CALL    } from './workflows/call'
 include { IMPUTE  } from './workflows/impute'
 
 workflow {
-    // Fail early on bad params (like a Snakemake config schema)
+    // Validate parameters against nextflow_schema.json before any process starts.
     validateParameters()
     log.info paramsSummaryLog(workflow)
 

@@ -2,8 +2,6 @@ process FASTP {
     tag "$meta.id"
     label 'process_medium'
 
-    // Same tool version for both profiles (see README "Design decisions").
-    // The container tag follows the BioContainers convention <version>--<conda build>.
     conda 'bioconda::fastp=1.4.0'
     container 'biocontainers/fastp:1.4.0--h43da1c4_0'
 
