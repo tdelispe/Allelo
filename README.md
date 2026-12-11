@@ -7,6 +7,15 @@ A Nextflow (DSL2) pipeline with two modes, built on public data:
   masking → Beagle 5.4 → accuracy per MAF bin and per super-population, plus one
   self-contained interactive HTML report.
 
+## What it produces
+
+A technical report for the pipeline run, and a personal page per ancestry group that explains in everyday words which
+variants a person carries for coffee, alcohol, sleep, taste and eating habits.
+
+<p align="center"><img src="docs/client_report.png" alt="Personal trait report" width="640"></p>
+
+<p align="center"><img src="docs/report_overview.png" alt="Technical report" width="640"></p>
+
 ## Why this repo exists
 
 I build production WGS pipelines in Snakemake (QC, alignment, variant calling,
@@ -55,10 +64,11 @@ nextflow run . --mode impute --regions assets/regions.csv -profile conda --outdi
 ```
 
 Use `-profile docker` instead of `conda` to run in containers. Both profiles use the same
-pinned tool versions. The report step uses a small image built from `docker/report`:
+pinned tool versions. The Python steps use two small images built from `docker/`:
 
 ```bash
 docker build -t allelo-report:0.1.0 docker/report
+docker build -t allelo-python:0.1.0 docker/python
 ```
 
 Parameters are validated by nf-schema against `nextflow_schema.json`

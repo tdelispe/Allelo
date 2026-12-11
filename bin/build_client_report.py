@@ -520,7 +520,9 @@ def chapter_card(ch, color):
         rows.append(f"<div class='vrow'><div class='g'><b>{html.escape(gene)}</b><small>{html.escape(t['rsid'])}</small></div>"
                     f"<div class='beads'>{beads}</div>"
                     f"<div class='txt'>Version <b>{html.escape(effect)}</b> goes with <b>{html.escape(linked)}</b>.<br>{outcome}</div></div>")
-    return (f"<div class='item'><h3>{html.escape(ch['label'])}</h3><p class='muted'>Studied as &ldquo;{studied_as}&rdquo;</p>"
+    title = re.sub(r"\s*\(.*?\)", "", ch["reported"].split(", ")[0]).strip()
+    title = title[:1].upper() + title[1:]
+    return (f"<div class='item'><h3>{html.escape(title)}</h3>"
             f"<p class='small'>{headline}</p><p class='result'>{result}</p>{meter}"
             f"<p class='small leg'>Your two letters at each spot are shown as circles: <b>filled</b> = the version linked to the trait, <b>empty</b> = the other version.</p>"
             f"<div class='vrows'>{''.join(rows)}</div>"

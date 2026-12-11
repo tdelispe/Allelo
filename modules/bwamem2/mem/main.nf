@@ -4,7 +4,7 @@ process BWAMEM2_MEM {
 
     // The bwa-mem2 2.3 binary reports version 2.2.1; versions.yml records the pinned version.
     conda 'bioconda::bwa-mem2=2.3'
-    container 'biocontainers/bwa-mem2:2.3--he70b90d_0'
+    container 'quay.io/biocontainers/bwa-mem2:2.3--he70b90d_0'
 
     input:
     tuple val(meta) , path(reads)

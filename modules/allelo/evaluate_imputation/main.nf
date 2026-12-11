@@ -3,7 +3,7 @@ process EVALUATE_IMPUTATION {
     label 'process_medium'
 
     conda 'conda-forge::python=3.12.9'
-    container 'python:3.12.9-slim'
+    container 'allelo-python:0.1.0'
 
     input:
     tuple val(meta), path(truth), path(masked), path(beagle), path(naive), path(reference), path(groups)

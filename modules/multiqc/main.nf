@@ -2,7 +2,7 @@ process MULTIQC {
     label 'process_low'
 
     conda 'bioconda::multiqc=1.35'
-    container 'biocontainers/multiqc:1.35--pyhdfd78af_2'
+    container 'quay.io/biocontainers/multiqc:1.35--pyhdfd78af_2'
 
     input:
     path multiqc_files, stageAs: '?/*'

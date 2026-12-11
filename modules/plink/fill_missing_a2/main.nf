@@ -3,7 +3,7 @@ process PLINK_FILL_MISSING_A2 {
     label 'process_low'
 
     conda 'bioconda::plink=1.90b7.7'
-    container 'biocontainers/plink:1.90b7.7--h18e278d_1'
+    container 'quay.io/biocontainers/plink:1.90b7.7--h18e278d_1'
 
     input:
     tuple val(meta), path(masked)

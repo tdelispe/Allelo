@@ -3,7 +3,7 @@ process EXTRACT_GENETIC_MAP {
     label 'process_low'
 
     conda 'conda-forge::python=3.12.9'
-    container 'python:3.12.9-slim'
+    container 'allelo-python:0.1.0'
 
     input:
     val meta

@@ -29,8 +29,10 @@ jobs:
           curl -fsSL https://get.nf-test.com | bash
           sudo mv nf-test /usr/local/bin/
 
-      - name: Build report image
-        run: docker build -t allelo-report:0.1.0 docker/report
+      - name: Build helper images
+        run: |
+          docker build -t allelo-report:0.1.0 docker/report
+          docker build -t allelo-python:0.1.0 docker/python
 
       - name: Module tests
         run: nf-test test modules --profile docker

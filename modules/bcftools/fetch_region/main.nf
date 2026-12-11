@@ -5,7 +5,7 @@ process BCFTOOLS_FETCH_REGION {
     maxRetries 3
 
     conda 'bioconda::bcftools=1.21'
-    container 'biocontainers/bcftools:1.21--h3a4d415_1'
+    container 'quay.io/biocontainers/bcftools:1.21--h3a4d415_1'
 
     input:
     tuple val(meta), val(url)

@@ -3,7 +3,7 @@ process BEAGLE {
     label 'process_high'
 
     conda 'bioconda::beagle=5.4_29Oct24.c8e'
-    container 'biocontainers/beagle:5.4_29Oct24.c8e--hdfd78af_0'
+    container 'quay.io/biocontainers/beagle:5.4_29Oct24.c8e--hdfd78af_0'
 
     input:
     tuple val(meta), path(reference), path(target), path(genetic_map)

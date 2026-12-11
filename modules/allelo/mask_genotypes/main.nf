@@ -3,7 +3,7 @@ process MASK_GENOTYPES {
     label 'process_low'
 
     conda 'conda-forge::python=3.12.9'
-    container 'python:3.12.9-slim'
+    container 'allelo-python:0.1.0'
 
     input:
     tuple val(meta), path(vcf)

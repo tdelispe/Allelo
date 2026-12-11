@@ -3,7 +3,7 @@ process BCFTOOLS_MPILEUP_CALL {
     label 'process_medium'
 
     conda 'bioconda::bcftools=1.21'
-    container 'biocontainers/bcftools:1.21--h3a4d415_1'
+    container 'quay.io/biocontainers/bcftools:1.21--h3a4d415_1'
 
     input:
     tuple val(meta), path(bam), path(bai)

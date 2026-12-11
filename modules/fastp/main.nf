@@ -3,7 +3,7 @@ process FASTP {
     label 'process_medium'
 
     conda 'bioconda::fastp=1.4.0'
-    container 'biocontainers/fastp:1.4.0--h43da1c4_0'
+    container 'quay.io/biocontainers/fastp:1.4.0--h43da1c4_0'
 
     input:
     tuple val(meta), path(reads)

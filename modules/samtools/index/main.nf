@@ -3,7 +3,7 @@ process SAMTOOLS_INDEX {
     label 'process_low'
 
     conda 'bioconda::samtools=1.21'
-    container 'biocontainers/samtools:1.21--h96c455f_1'
+    container 'quay.io/biocontainers/samtools:1.21--h96c455f_1'
 
     input:
     tuple val(meta), path(bam)

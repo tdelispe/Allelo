@@ -3,7 +3,7 @@ process PLINK2_QC {
     label 'process_medium'
 
     conda 'bioconda::plink2=2.0.0b1.post4'
-    container 'biocontainers/plink2:2.0.0b1.post4--hea6131b_0'
+    container 'quay.io/biocontainers/plink2:2.0.0b1.post4--hea6131b_0'
 
     input:
     tuple val(meta), path(vcf)
