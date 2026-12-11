@@ -9,6 +9,8 @@ A Nextflow (DSL2) pipeline with two modes, built on public data:
 
 ## What it produces
 
+Example personal reports (open the HTML files in `docs/`, for instance `docs/client_report_EAS.html`, after cloning, or see the published page if GitHub Pages is enabled for this repository).
+
 A technical report for the pipeline run, and a personal page per ancestry group that explains in everyday words which
 variants a person carries for coffee, alcohol, sleep, taste and eating habits.
 
