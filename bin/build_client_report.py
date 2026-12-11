@@ -8,7 +8,9 @@ import gzip
 import html
 import math
 import os
+import random
 import re
+import zlib
 
 POPS = ["AFR", "AMR", "EAS", "EUR", "SAS"]
 POP_NAME = {"AFR": "African", "AMR": "Admixed American", "EAS": "East Asian", "EUR": "European", "SAS": "South Asian"}
@@ -117,32 +119,47 @@ def wedge(cx, cy, r0, r1, a0, a1):
 
 
 def group_ring(rows, color):
-    """Half ring for one category: one big segment per variant, tick = carried (1 or 2 copies), cross = not carried."""
-    cx, cy, r0, r1 = 300, 250, 105, 195
-    n = len(rows)
-    span = 180 / n
-    parts = ["<svg viewBox='0 0 600 300' role='img' xmlns='http://www.w3.org/2000/svg'>"]
+    """One glass per variant: filled with bubbles for each copy carried (two copies = full, one = half, none = empty)."""
+    r, gap = 64, 36
+    width = len(rows) * (2 * r + gap) + gap
+    parts = [f"<svg viewBox='0 0 {width} 270' role='img' xmlns='http://www.w3.org/2000/svg'>"]
     for j, row in enumerate(rows):
-        a0 = -180 + j * span + 1.5
-        a1 = -180 + (j + 1) * span - 1.5
-        copies = row["copies"]
-        fill = "#eeeef2" if not copies else color
-        opacity = 1 if copies == 2 else (0.55 if copies == 1 else 1)
-        parts.append(f"<path d='{wedge(cx, cy, r0, r1, a0, a1)}' fill='{fill}' fill-opacity='{opacity}'>"
-                     f"<title>{html.escape(row['gene'])} {html.escape(row['rsid'])}: "
-                     f"{'not determined' if copies is None else str(copies) + ' of 2 copies'}</title></path>")
-        mx, my = polar(cx, cy, (r0 + r1) / 2, (a0 + a1) / 2)
-        glyph = "?" if copies is None else ("&#10007;" if copies == 0 else "&#10003;")
-        glyph_color = "#8a8a94" if not copies else "#fff"
-        parts.append(f"<text x='{mx:.0f}' y='{my + 9:.0f}' text-anchor='middle' font-size='28' font-weight='700' fill='{glyph_color}'>{glyph}</text>")
+        cx = gap + r + j * (2 * r + gap)
+        cy = 112
+        copies = row["copies"] or 0
+        uid = f"g{zlib.crc32(((row['rsid'] or '') + str(j) + row['gene']).encode())}"
+        parts.append(f"<defs><clipPath id='{uid}'><circle cx='{cx}' cy='{cy}' r='{r - 3}'/></clipPath></defs>")
+        parts.append(f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='#fff' stroke='{color if copies else '#d4d4da'}' stroke-width='3'/>")
         if copies:
-            parts.append(f"<text x='{mx:.0f}' y='{my + 27:.0f}' text-anchor='middle' font-size='12' font-weight='600' fill='#fff'>{copies}&times;</text>")
-        lx, ly = polar(cx, cy, r1 + 16, (a0 + a1) / 2)
-        anchor = "middle" if abs(math.cos(math.radians((a0 + a1) / 2))) < 0.3 else ("start" if math.cos(math.radians((a0 + a1) / 2)) > 0 else "end")
-        parts.append(f"<text x='{lx:.0f}' y='{ly + 4:.0f}' text-anchor='{anchor}' font-size='13' font-weight='600' fill='{INK}'>{html.escape(row['gene'][:10])}</text>")
-    carried = sum(1 for r in rows if r["copies"])
-    parts.append(f"<text x='{cx}' y='{cy - 18}' text-anchor='middle' font-size='34' font-weight='700' fill='{INK}'>{carried} of {n}</text>"
-                 f"<text x='{cx}' y='{cy + 6}' text-anchor='middle' font-size='13' fill='{INK2}'>variants carried</text>")
+            level = copies / 2
+            top = cy + r - 2 * r * level
+            parts.append(f"<g clip-path='url(#{uid})'><rect class='liquid' x='{cx - r}' y='{top:.1f}' width='{2 * r}' height='{2 * r * level + 4:.1f}' "
+                         f"fill='{color}' fill-opacity='.16'/>")
+            rng = random.Random(row["rsid"] or str(j))
+            target = 30 if copies == 2 else 13
+            placed = []
+            tries = 0
+            while len(placed) < target and tries < 900:
+                tries += 1
+                size = rng.choice((3, 4, 5, 6, 8, 10, 13))
+                x = cx + rng.uniform(-r, r)
+                y = rng.uniform(top + size, cy + r - size)
+                if (x - cx) ** 2 + (y - cy) ** 2 > (r - 5 - size) ** 2:
+                    continue
+                if any((x - px) ** 2 + (y - py) ** 2 < (size + ps + 1.5) ** 2 for px, py, ps in placed):
+                    continue
+                placed.append((x, y, size))
+            for k, (x, y, size) in enumerate(placed):
+                delay = rng.uniform(0, 2.2)
+                parts.append(f"<circle class='bub' cx='{x:.1f}' cy='{y:.1f}' r='{size}' fill='{color}' fill-opacity='{rng.uniform(.35, .85):.2f}' "
+                             f"style='animation-delay:{delay:.2f}s;animation-duration:{rng.uniform(2.4, 4.6):.1f}s'/>"
+                             f"<circle cx='{x - size * .3:.1f}' cy='{y - size * .3:.1f}' r='{size * .28:.1f}' fill='#fff' fill-opacity='.7'/>")
+            parts.append("</g>")
+        else:
+            parts.append(f"<text x='{cx}' y='{cy + 14}' text-anchor='middle' font-size='44' fill='#d4d4da' font-weight='700'>&#10007;</text>")
+        status = "not determined" if row["copies"] is None else ("not carried" if copies == 0 else f"{copies} of 2 copies")
+        parts.append(f"<text x='{cx}' y='{cy + r + 30}' text-anchor='middle' font-size='16' font-weight='700' fill='{INK}'>{html.escape(row['gene'][:11])}</text>"
+                     f"<text x='{cx}' y='{cy + r + 50}' text-anchor='middle' font-size='13' fill='{color if copies else INK2}' font-weight='{600 if copies else 400}'>{status}</text>")
     parts.append("</svg>")
     return "".join(parts)
 
@@ -222,7 +239,11 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .bead{{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--c);background:#fff;margin-right:-6px}} .bead.on{{background:var(--c)}}
 .muted{{color:var(--ink2);font-size:13px;font-weight:400}} .trait{{font-size:17px;font-weight:600;margin:10px 0 2px}} .small{{font-size:14px;color:var(--ink2);margin:4px 0}} .src{{font-size:12px;margin:8px 0 0}}
 .bar{{height:8px;background:#eeeef2;border-radius:6px;overflow:hidden;margin-top:10px}} .bar span{{display:block;height:100%;border-radius:6px}}
-.chips{{display:flex;gap:10px;flex-wrap:wrap}} .chip{{background:#fff;border:1px solid #ececf0;border-radius:14px;padding:10px 16px;font-size:14px;color:var(--ink2)}} .chip b{{display:block;font-size:20px;color:var(--ink)}} .ring{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:6px;margin:12px 0 4px}} .ring svg{{width:100%;max-width:600px;display:block;margin:0 auto}}
+.bub{{animation-name:drift;animation-iteration-count:infinite;animation-direction:alternate;animation-timing-function:ease-in-out}}
+@keyframes drift{{from{{transform:translateY(7px)}}to{{transform:translateY(-9px)}}}}
+.liquid{{transform-box:fill-box;transform-origin:bottom;animation:fill 1.6s ease-out both}} @keyframes fill{{from{{transform:scaleY(0)}}to{{transform:scaleY(1)}}}}
+@media (prefers-reduced-motion:reduce){{.bub,.liquid{{animation:none}}}}
+.chips{{display:flex;gap:10px;flex-wrap:wrap}} .chip{{background:#fff;border:1px solid #ececf0;border-radius:14px;padding:10px 16px;font-size:14px;color:var(--ink2)}} .chip b{{display:block;font-size:20px;color:var(--ink)}} .ring{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:6px;margin:12px 0 4px}} .ring svg{{width:100%;max-width:760px;display:block;margin:0 auto}}
 .badge{{display:inline-block;margin-top:10px;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:600}} .badge.on{{color:#fff}} .badge.off{{background:#eeeef2;color:var(--ink2)}} h2.first{{margin-top:34px}}
 .note{{margin-top:48px;padding:20px 22px;background:#fff;border:1px solid #ececf0;border-left:4px solid #0b0b0b;border-radius:12px;color:var(--ink2);font-size:14px}}
 a{{color:#1f6fe0}}
@@ -233,8 +254,8 @@ a{{color:#1f6fe0}}
 This page shows which of those differences you carry, how solid each finding is, and what the original studies looked at.</p>
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
 <h2 class="first">At a glance</h2>
-<p class="lead">For each group, the half ring shows every DNA spot studied. A <b>tick on a colour</b> means you carry the studied version
-(&times;2 = both copies); a <b>grey cross</b> means you do not.</p>
+<p class="lead">Each glass is one DNA spot that studies link to a trait. <b>A glass full of bubbles means you carry the studied version on both copies,
+half full means one copy, and an empty glass means you do not carry it.</b></p>
 <div class="chips">{chips}</div>
 {sections}
 <h2>How solid are the findings</h2>
