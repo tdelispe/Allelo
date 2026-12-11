@@ -1,0 +1,18 @@
+nextflow_pipeline {
+
+    name "CALL workflow on the test profile"
+    script "main.nf"
+
+    test("reads to filtered, normalised variants and a MultiQC report") {
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.success
+            assert workflow.trace.succeeded().size() >= 10
+            assert file("${outputDir}/multiqc/multiqc_report.html").exists()
+        }
+    }
+}

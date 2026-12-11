@@ -1,0 +1,20 @@
+nextflow_pipeline {
+
+    name "IMPUTE workflow on the test_impute profile"
+    script "main.nf"
+
+    test("one locus: QC, masking, Beagle, evaluation and report") {
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.success
+            assert file("${outputDir}/impute/report/allelo_report.html").exists()
+            def rows = file("${outputDir}/impute/report/accuracy_summary.tsv").readLines()
+            // Header plus Beagle and naive for the two masking scenarios.
+            assert rows.size() == 5
+        }
+    }
+}

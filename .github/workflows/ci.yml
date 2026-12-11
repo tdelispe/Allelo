@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [call, impute]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: "26.10.6"
+
+      - name: Install nf-test
+        run: |
+          curl -fsSL https://get.nf-test.com | bash
+          sudo mv nf-test /usr/local/bin/
+
+      - name: Build report image
+        run: docker build -t allelo-report:0.1.0 docker/report
+
+      - name: Module tests
+        run: nf-test test modules --profile docker
+
+      - name: Workflow test (${{ matrix.workflow }})
+        run: |
+          if [ "${{ matrix.workflow }}" = call ]; then profile=test; else profile=test_impute; fi
+          nf-test test tests/${{ matrix.workflow }}.nf.test --profile docker,$profile

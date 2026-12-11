@@ -1,0 +1,44 @@
+nextflow_process {
+
+    name "Test SPLIT_SAMPLES"
+    script "modules/allelo/split_samples/main.nf"
+    process "SPLIT_SAMPLES"
+
+    test("stratified split keeps every sample in exactly one group") {
+        when {
+            params {
+                target_fraction = 0.2
+                seed            = 42
+            }
+            process {
+                """
+                input[0] = [ [id: 'tiny'], file("${projectDir}/tests/data/tiny_cohort.vcf.gz") ]
+                input[1] = file("${projectDir}/tests/data/metadata.txt")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def reference = path(process.out.lists[0][1]).readLines()
+            def target    = path(process.out.lists[0][2]).readLines()
+            assert target.size() == 4
+            assert reference.size() == 16
+            assert (reference + target).toSet().size() == 20
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [id: 'tiny'], file("${projectDir}/tests/data/tiny_cohort.vcf.gz") ]
+                input[1] = file("${projectDir}/tests/data/metadata.txt")
+                """
+            }
+        }
+        then {
+            assert process.success
+        }
+    }
+}

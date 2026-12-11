@@ -1,0 +1,37 @@
+nextflow_process {
+
+    name "Test BCFTOOLS_FILTER"
+    script "modules/bcftools/filter/main.nf"
+    process "BCFTOOLS_FILTER"
+
+    test("keeps records with QUAL >= 20 and DP >= 4") {
+        when {
+            process {
+                """
+                input[0] = [ [id: 'tiny'], file("${projectDir}/tests/data/filter_input.vcf.gz"), file("${projectDir}/tests/data/filter_input.vcf.gz.tbi") ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            def records = path(process.out.vcf[0][1]).linesGzip.findAll { !it.startsWith('#') }
+            // Positions 200 (QUAL 5) and 300 (DP 1) are removed.
+            assert records.size() == 2
+            assert process.out.versions
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                input[0] = [ [id: 'tiny'], file("${projectDir}/tests/data/filter_input.vcf.gz"), file("${projectDir}/tests/data/filter_input.vcf.gz.tbi") ]
+                """
+            }
+        }
+        then {
+            assert process.success
+        }
+    }
+}
