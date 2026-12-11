@@ -302,7 +302,8 @@ def accuracy_figures(region, tables):
                         row=row_i, col=col)
     for fig, xtitle in ((maf_fig, "Minor allele frequency bin (reference panel)"), (pop_fig, "Super-population")):
         layout_defaults(fig, 560)
-        fig.update_layout(barmode="group", bargap=0.35, bargroupgap=0.08)
+        fig.update_layout(barmode="group", bargap=0.35, bargroupgap=0.08,
+                          legend=dict(orientation="h", yanchor="bottom", y=1.14, x=0, font=dict(color=INK2)))
         fig.update_yaxes(range=[0, 1.02], row=1, title_text="Genotype concordance")
         fig.update_yaxes(range=[0, 1.02], row=2, title_text="Dosage r²")
         fig.update_xaxes(title_text=xtitle, row=2)
