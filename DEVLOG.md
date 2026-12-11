@@ -219,3 +219,15 @@ rejected, and any bug or wrong assumption caught (by either of us).
   assertion reads gzip lines instead.
 - CI: docker profile. Docker image tags were never pulled locally (no daemon, quay.io blocked), so the first CI run
   is their first real check. Expect to fix tags if a pull fails.
+
+## Personal report
+- Added a separate client-style page (`bin/build_client_report.py`): per ancestry group, one reference sample's genotypes at the
+  strongest reported variants per category. No scripts, pure SVG/HTML.
+- First version only had the spoke chart where length means evidence; a reader focused on length and could not tell what they carry.
+  Added a ring overview (one arc per variant, two tracks for the two copies, filled = carried) as the first graphic and kept the spoke
+  chart as "how solid is each finding". Cards now have a Carried / Not carried badge and a plain-language description of the studied trait.
+- Evidence label comes from the GWAS Catalog p-value (-log10 p: >=30 very solid, >=15 solid, otherwise reliable at genome-wide significance).
+  It is statistical certainty, not effect size, and the page says so. The catalog gives the effect allele but not a direction of effect here,
+  so the page never says more or less of anything.
+- Disease-like traits (alcohol use disorder, dependence, liver disease, allergy, hypertension diet) are left out of the client page.
+- README: removed the Design decisions section on request; the reasoning stays in this log.

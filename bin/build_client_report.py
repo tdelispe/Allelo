@@ -8,6 +8,7 @@ import gzip
 import html
 import math
 import os
+import re
 
 POPS = ["AFR", "AMR", "EAS", "EUR", "SAS"]
 POP_NAME = {"AFR": "African", "AMR": "Admixed American", "EAS": "East Asian", "EUR": "European", "SAS": "South Asian"}
@@ -19,6 +20,24 @@ CATEGORIES = [
     ("Diet and intake", "Diet & eating habits", "#ee7fac"),
 ]
 PER_CATEGORY = 4
+# Disease-like or clinical traits are left out of the client page, which is about everyday tendencies only.
+EXCLUDED_TRAITS = re.compile(r"disorder|dependence|addict|liver|allergy|hypertension|disease", re.I)
+EXPLAINERS = [
+    (r"cups of coffee", "how many cups of coffee people say they drink per day"),
+    (r"coffee consumption", "how much coffee people say they drink"),
+    (r"tea consumption", "how much tea people say they drink"),
+    (r"caffeine", "how the body processes caffeine (levels of caffeine breakdown products in blood)"),
+    (r"alcohol sensitivity", "flushing and discomfort after drinking alcohol"),
+    (r"alcohol", "how much alcohol people say they drink"),
+    (r"chronotype", "whether people are naturally morning or evening types"),
+    (r"insomnia", "difficulty falling or staying asleep"),
+    (r"bitter", "how much people drink bitter beverages (such as coffee, tea or beer)"),
+    (r"sugar|sweet", "how often people choose sugary or sweet drinks and foods"),
+    (r"taste liking", "how much people like certain foods and tastes"),
+    (r"fish", "how much fish people say they eat"),
+    (r"juice", "how much fruit juice people say they drink"),
+    (r"diet", "general food choices and eating habits"),
+]
 INK, INK2 = "#0b0b0b", "#52525b"
 
 
@@ -37,6 +56,8 @@ def pick_snps(sites, traits):
         try:
             pval = float(t["p_value"])
         except ValueError:
+            continue
+        if EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"]):
             continue
         if not site or t["effect_allele"] not in (site["ref"], site["alt"]):
             continue
@@ -70,9 +91,16 @@ def clean_trait(text):
     return text
 
 
+def explain(trait):
+    for pattern, text in EXPLAINERS:
+        if re.search(pattern, trait, re.I):
+            return text
+    return trait.lower()
+
+
 def strength(pval):
     exponent = -math.log10(max(pval, 1e-300))
-    return "very strong" if exponent >= 30 else "strong" if exponent >= 15 else "moderate"
+    return "very solid" if exponent >= 30 else "solid" if exponent >= 15 else "reliable"
 
 
 def polar(cx, cy, r, deg):
@@ -86,6 +114,42 @@ def wedge(cx, cy, r0, r1, a0, a1):
     x2, y2 = polar(cx, cy, r0, a1)
     x3, y3 = polar(cx, cy, r0, a0)
     return f"M{x0:.1f},{y0:.1f} A{r1},{r1} 0 0 1 {x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f} A{r0},{r0} 0 0 0 {x3:.1f},{y3:.1f} Z"
+
+
+def circos(rows_by_category):
+    """Overview ring: one arc per variant, two concentric tracks for the two copies; filled means carried."""
+    cx = cy = 390
+    parts = ["<svg viewBox='-110 20 1000 740' role='img' aria-label='Variants you carry' xmlns='http://www.w3.org/2000/svg'>"]
+    total_carried = total_possible = 0
+    for i, (category, label, color) in enumerate(CATEGORIES):
+        a0 = -90 + 72 * i + 3
+        a1 = -90 + 72 * (i + 1) - 3
+        rows = rows_by_category[category]
+        n = max(len(rows), 1)
+        span = (a1 - a0) / n
+        parts.append(f"<path d='{wedge(cx, cy, 150, 285, a0, a1)}' fill='{color}' fill-opacity='.07'/>")
+        carried = sum(r["copies"] or 0 for r in rows)
+        total_carried += carried
+        total_possible += 2 * len(rows)
+        for j, row in enumerate(rows):
+            b0 = a0 + j * span + 1.2
+            b1 = a0 + (j + 1) * span - 1.2
+            for track, (r0, r1) in enumerate(((212, 270), (154, 208))):
+                filled = row["copies"] is not None and track < row["copies"]
+                parts.append(f"<path d='{wedge(cx, cy, r0, r1, b0, b1)}' fill='{color if filled else '#fff'}' "
+                             f"stroke='{color}' stroke-width='2'><title>{html.escape(row['gene'])} {html.escape(row['rsid'])}: "
+                             f"{row['copies'] if row['copies'] is not None else '?'} of 2 copies</title></path>")
+            gx, gy = polar(cx, cy, 300, (b0 + b1) / 2)
+            parts.append(f"<text x='{gx:.0f}' y='{gy + 4:.0f}' text-anchor='middle' font-size='11' fill='{INK2}'>{html.escape(row['gene'][:8])}</text>")
+        mid = (a0 + a1) / 2
+        lx, ly = polar(cx, cy, 345, mid)
+        anchor = "middle" if abs(math.cos(math.radians(mid))) < 0.25 else ("start" if math.cos(math.radians(mid)) > 0 else "end")
+        parts.append(f"<text x='{lx:.0f}' y='{ly - 4:.0f}' text-anchor='{anchor}' font-size='15' font-weight='700' fill='{INK}'>{html.escape(label)}</text>"
+                     f"<text x='{lx:.0f}' y='{ly + 14:.0f}' text-anchor='{anchor}' font-size='13' fill='{INK2}'>{carried} of {2 * len(rows)} copies</text>")
+    parts.append(f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='34' font-weight='700' fill='{INK}'>{total_carried}/{total_possible}</text>"
+                 f"<text x='{cx}' y='{cy + 16}' text-anchor='middle' font-size='13' fill='{INK2}'>copies carried</text>")
+    parts.append("</svg>")
+    return "".join(parts)
 
 
 def wheel(rows_by_category):
@@ -128,17 +192,24 @@ def wheel(rows_by_category):
 
 
 def card(row, color):
-    dots = "".join(f"<i class='bead{' on' if row['copies'] is not None and k < row['copies'] else ''}' style='--c:{color}'></i>" for k in range(2))
+    copies = row["copies"]
+    dots = "".join(f"<i class='bead{' on' if copies is not None and k < copies else ''}' style='--c:{color}'></i>" for k in range(2))
+    if copies is None:
+        badge = "<span class='badge off'>Not determined</span>"
+    elif copies == 0:
+        badge = "<span class='badge off'>Not carried</span>"
+    else:
+        badge = f"<span class='badge on' style='background:{color}'>Carried &middot; {copies} of 2 copies</span>"
     share = "" if row["share"] is None else (
         f"<div class='bar'><span style='width:{row['share'] * 100:.0f}%;background:{color}'></span></div>"
-        f"<p class='small'>Carried by about <b>{row['share']:.0%}</b> of people with {row['ancestry']} ancestry.</p>")
-    copies = "not determined" if row["copies"] is None else f"{row['copies']} of 2"
+        f"<p class='small'>About <b>{row['share']:.0%}</b> of people with {row['ancestry']} ancestry carry at least one copy.</p>")
     return (f"<div class='item'><div class='head'>{dots}<div><b>{html.escape(row['gene'] or row['rsid'])}</b> "
-            f"<span class='muted'>{html.escape(row['rsid'])}</span></div></div>"
+            f"<span class='muted'>{html.escape(row['rsid'])}</span></div></div>{badge}"
             f"<p class='trait'>{html.escape(row['trait'].capitalize())}</p>"
-            f"<p class='small'>You carry <b>{copies}</b> copies of the <b>{html.escape(row['effect'])}</b> variant that studies link to this trait. "
-            f"Evidence in the literature: {row['strength']}.</p>{share}"
-            f"<p class='src'><a href='https://pubmed.ncbi.nlm.nih.gov/{row['pmid']}/' target='_blank' rel='noopener'>PubMed {row['pmid']}</a></p></div>")
+            f"<p class='small'>Researchers studied <b>{html.escape(row['study'])}</b> and found that people who carry the "
+            f"<b>{html.escape(row['effect'])}</b> version of this spot in the DNA differ, on average, from people who do not. "
+            f"This cannot tell what it means for one person. Strength of the finding: <b>{row['strength']}</b>.</p>{share}"
+            f"<p class='src'><a href='https://pubmed.ncbi.nlm.nih.gov/{row['pmid']}/' target='_blank' rel='noopener'>Original study (PubMed {row['pmid']})</a></p></div>")
 
 
 PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -156,18 +227,22 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .bead{{display:inline-block;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--c);background:#fff;margin-right:-6px}} .bead.on{{background:var(--c)}}
 .muted{{color:var(--ink2);font-size:13px;font-weight:400}} .trait{{font-size:17px;font-weight:600;margin:10px 0 2px}} .small{{font-size:14px;color:var(--ink2);margin:4px 0}} .src{{font-size:12px;margin:8px 0 0}}
 .bar{{height:8px;background:#eeeef2;border-radius:6px;overflow:hidden;margin-top:10px}} .bar span{{display:block;height:100%;border-radius:6px}}
+.badge{{display:inline-block;margin-top:10px;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:600}} .badge.on{{color:#fff}} .badge.off{{background:#eeeef2;color:var(--ink2)}} h2.first{{margin-top:34px}}
 .note{{margin-top:48px;padding:20px 22px;background:#fff;border:1px solid #ececf0;border-left:4px solid #0b0b0b;border-radius:12px;color:var(--ink2);font-size:14px}}
 a{{color:#1f6fe0}}
 </style></head><body><main>
 <div class="eyebrow">Genetic trait tendencies</div>
 <h1>Your genetic fingerprint across everyday traits</h1>
-<p class="lead">Each spoke in the wheel is a variant that published studies connect to something in daily life, such as coffee, alcohol, sleep or taste.
-Two beads per spoke are your two copies: filled means you carry the variant that was studied. Longer spokes mean stronger evidence.</p>
+<p class="lead">Published studies have linked small differences in DNA to everyday traits such as coffee, alcohol, sleep and taste.
+This page shows which of those differences you carry, how solid each finding is, and what the original studies looked at.</p>
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
+<h2 class="first">What you carry</h2>
+<p class="lead">Every block is one DNA spot that studies link to a trait. Each has two rings, one for each of your two copies: <b>coloured means you carry the studied version</b>, white means you do not.</p>
+<div class="wheel">{circos}</div>
+<h2>How solid is each finding</h2>
+<p class="lead">The same variants again. A longer spoke means the finding in the original study is statistically firmer (a smaller chance it is a fluke).
+It says nothing about how big the effect is or how much it matters for you. Filled beads are the copies you carry.</p>
 <div class="wheel">{wheel}</div>
-<div class="key"><span><i class="bead on" style="--c:#52525b"></i><i class="bead on" style="--c:#52525b"></i> two copies</span>
-<span><i class="bead on" style="--c:#52525b"></i><i class="bead" style="--c:#52525b"></i> one copy</span>
-<span><i class="bead" style="--c:#52525b"></i><i class="bead" style="--c:#52525b"></i> none</span><span>spoke length = strength of evidence</span></div>
 {sections}
 <div class="note"><b>Please read.</b> These are statistical tendencies seen in large groups of people. They do not say what you can or cannot eat or drink,
 how you will behave, or anything about your health, and many other genes, habits and surroundings matter far more. Nothing here is medical advice or a diagnosis.
@@ -186,7 +261,7 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
                 share = carrier_share(site, t["effect_allele"], population)[0]
                 rows_by_category[category].append(dict(
                     pval=pval, gene=(t["mapped_genes"].split(",")[0] if t["mapped_genes"] else ""), rsid=t["rsid"],
-                    trait=clean_trait(t["trait"]), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
+                    trait=clean_trait(t["trait"]), study=explain(t["trait"]), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
                     copies=effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"]),
                     share=share, ancestry=POP_NAME[population]))
     for category in rows_by_category:
@@ -198,7 +273,7 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
             sections.append(f"<h2><i style='background:{color}'></i>{html.escape(label)}</h2><div class='grid'>"
                             + "".join(card(r, color) for r in rows) + "</div>")
     with open(out_path, "w") as out:
-        out.write(PAGE.format(wheel=wheel(rows_by_category), sections="".join(sections), sample=html.escape(sample_row["sample"]),
+        out.write(PAGE.format(wheel=wheel(rows_by_category), circos=circos(rows_by_category), sections="".join(sections), sample=html.escape(sample_row["sample"]),
                               ancestry_name=POP_NAME[population]))
 
 

@@ -12,7 +12,7 @@ A Nextflow (DSL2) pipeline with two modes, built on public data:
 I build production WGS pipelines in Snakemake (QC, alignment, variant calling,
 PRS, pharmacogenomics) but had not written my own Nextflow pipeline. This repo
 is how I learn Nextflow: by rebuilding, on public data, the kind of genomics
-work I already do. Design decisions and mistakes are recorded in
+work I already do. Decisions and mistakes are recorded in
 [`DEVLOG.md`](DEVLOG.md); the step checklist is in [`PLAN.md`](PLAN.md).
 
 ## Workflow
@@ -138,23 +138,6 @@ nf-test test tests/impute.nf.test --profile conda,test_impute # IMPUTE workflow
 ```
 
 GitHub Actions runs the same suites with the docker profile (`.github/workflows/ci.yml`).
-
-## Design decisions
-
-- **Real regions, streamed.** The panel is never downloaded in full; `bcftools view -r` reads
-  only the requested loci over HTTPS, so the pipeline is reproducible on large data but light by default.
-- **Per-super-population Hardy–Weinberg.** Testing HWE on the pooled panel removed ~20% of
-  variants through population structure alone (Wahlund effect), so it is tested per super-population.
-- **Stratified split, unphased masked input.** Target samples are drawn per super-population and the
-  masked genotypes are written unphased so the truth's phase cannot leak into Beagle.
-- **A held-out site in the random scenario.** Beagle only writes DS/GP when at least one reference
-  marker is missing from the target; one site is hidden entirely so dosage exists in every scenario.
-- **Two scenarios.** Random masking tests general imputation; array-like keeps ~5% of common sites,
-  which is closer to genotyping-array use.
-- **A baseline.** Accuracy numbers mean little alone; the major-allele fill shows what "no model" scores.
-- **Report as a separate script.** `bin/build_report.py` is a plain Python script run by one process,
-  so it can be tested and re-run without touching the imputation.
-- **Same versions in conda and docker.** Each module declares both with matching pinned versions.
 
 ## Data, tools and licences
 
