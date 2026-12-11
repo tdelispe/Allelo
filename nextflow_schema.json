@@ -108,6 +108,39 @@
           "minimum": 0,
           "maximum": 1,
           "description": "Hardy-Weinberg exact test p-value threshold."
+        },
+        "target_fraction": {
+          "type": "number",
+          "default": 0.1,
+          "minimum": 0.01,
+          "maximum": 0.5,
+          "description": "Share of samples (per super-population) held out as imputation target."
+        },
+        "mask_fraction": {
+          "type": "number",
+          "default": 0.1,
+          "minimum": 0,
+          "maximum": 0.9,
+          "description": "Random scenario: share of target genotype calls hidden."
+        },
+        "array_keep_fraction": {
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0.001,
+          "maximum": 1,
+          "description": "Array scenario: share of sites kept as typed."
+        },
+        "array_min_maf": {
+          "type": "number",
+          "default": 0.05,
+          "minimum": 0,
+          "maximum": 0.5,
+          "description": "Array scenario: minimum MAF for a site to be eligible."
+        },
+        "seed": {
+          "type": "integer",
+          "default": 42,
+          "description": "Random seed for splitting, masking and Beagle."
         }
       }
     }

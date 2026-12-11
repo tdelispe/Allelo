@@ -59,9 +59,9 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 4. CALL workflow wired + run on test data (`-profile test,conda`, ~2 min)
 - [ ] 5. nf-test for two modules + CALL workflow
 - [x] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table (cyp1a2 verified)
-- [ ] 7. IMPUTE: stratified reference/target split
-- [ ] 8. IMPUTE: masking (random 10%, array-like ~5%), Beagle 5.4, naive --fill-missing-a2 baseline
-- [ ] 9. IMPUTE: accuracy (concordance, dosage r2; per MAF bin and super-population)
+- [x] 7. IMPUTE: stratified reference/target split
+- [x] 8. IMPUTE: masking (random 10%, array-like ~5%), Beagle 5.4, naive --fill-missing-a2 baseline
+- [x] 9. IMPUTE: accuracy (concordance, dosage r2; per MAF bin and super-population)
 - [ ] 10. Report: plotly HTML (genotype matrix, imputation view, AF differences), PNGs in docs/
 - [ ] 11. nf-test for IMPUTE workflow
 - [ ] 12. GitHub Actions CI (docker profile)

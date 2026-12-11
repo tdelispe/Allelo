@@ -182,3 +182,23 @@ rejected, and any bug or wrong assumption caught (by either of us).
 - QC cascade (cyp1a2): 22,568 -> 19,320 biallelic SNPs -> 3,077 (MAF>=0.01) -> 3,063 (HWE).
 - Regions now come from a CSV (assets/regions.csv, three loci) validated by a schema; each locus
   is an independent parallel branch.
+
+## Steps 7-9: split, masking, Beagle, naive baseline, accuracy (autopilot)
+- Split: stratified by super-population, 10% target (258 samples), 90% reference (2,332).
+- Masking in Python (stdlib): random scenario hides 10.0% of target calls; array scenario keeps 153
+  of 3,063 sites (5%), drawn from common sites (MAF >= 0.05), like a genotyping array. Target
+  genotypes are written unphased so phase information of the truth is not leaked to Beagle.
+- Beagle 5.4 (29Oct24): 11 s per scenario for 2,332 reference samples.
+- Caught: Beagle only prints DS/GP when at least one reference marker is absent from the target.
+  In the random scenario every marker is typed, so the output had GT only and no dosage. Fix: hold
+  out one site completely (hidden in the masked file too, so evaluation stays consistent).
+- Caught: PLINK 1.9 swaps REF/ALT (A1 = minor allele) when importing, so the evaluation matches
+  alleles instead of column order and flips the dosage when REF/ALT are swapped.
+- PLINK 1.9 `--fill-missing-a2` needs `--make-bed` first (errors with --recode directly), hence two calls.
+  At sites with no observed calls PLINK has no allele frequency and fills with REF.
+- Dosage r2 of a constant predictor is undefined; reported as 0 (no information).
+- First results, cyp1a2 locus. Random 10%: Beagle concordance 99.42%, r2 0.986; naive 78.1%, r2 0.285.
+  Array 5%: Beagle 97.78%, r2 0.953; naive 74.98%, r2 0. The naive baseline gets worse as MAF rises
+  (97% concordant at MAF<0.02, 45% at MAF 0.2-0.5), as expected: filling with the major allele is
+  nearly right for rare variants.
+- Observation: nextflow -resume does notice edits to scripts in bin/ (only the evaluation re-ran).
