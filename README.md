@@ -14,6 +14,8 @@ Example personal reports (open the HTML files in `docs/`, for instance `docs/cli
 A technical report for the pipeline run, and a personal page per ancestry group that explains in everyday words which
 variants a person carries for coffee, alcohol, sleep, taste and eating habits.
 
+<p align="center"><img src="docs/client_report_part1.png" alt="Personal trait report" width="640"></p>
+
 <p align="center"><img src="docs/report_overview.png" alt="Technical report" width="640"></p>
 
 ## Why this repo exists
@@ -92,7 +94,7 @@ Separate from the technical report, the pipeline writes one short client-style p
 coffee, alcohol, sleep, taste and diet, drawn as a wheel (one spoke per variant, two beads for the two copies, spoke length
 for strength of evidence) with plain-language cards. It is written as tendencies in populations, never as advice.
 
-<table><tr><td><img src="docs/client_report_part1.png"></td><td><img src="docs/client_report_part2.png"></td></tr><tr><td><img src="docs/client_report_part3.png"></td><td><img src="docs/client_report_part4.png"></td></tr></table>
+<table><tr><td><img src="docs/client_report_part2.png"></td><td><img src="docs/client_report_part3.png"></td><td><img src="docs/client_report_part4.png"></td></tr></table>
 
 
 ## The technical report
