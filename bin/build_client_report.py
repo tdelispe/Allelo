@@ -601,7 +601,7 @@ a{{color:#1f6fe0}}
 This page shows which of those differences you carry, how solid each finding is, and what the original studies looked at.</p>
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
 <h2 class="first">Your results</h2>
-<p class="lead">For each topic, the picture shows which way the variants you carry lean. Below it, one card per variant explains what it is and whether you have it. These are tendencies seen in large groups of people, not predictions and not advice.</p>
+<p class="lead">For each topic, the picture shows which way the variants you carry lean. Below it, one card per topic explains what the studies found and whether you carry the variants. These are tendencies seen in large groups of people, not predictions and not advice.</p>
 <div class="explain"><b>New to this?</b> A <b>gene</b> is a stretch of DNA (for example FTO or CYP1A1). Inside genes there are single spots where people\'s DNA letters differ: some have an A, others a G. Such a spot is called a <b>variant</b>. Everyone has two copies of every spot, one from each parent. Studies compare many people to see whether having one letter instead of the other goes with a trait, and we show which letters you have.</div>
 {sections}
 <h2>How solid are the findings</h2>
