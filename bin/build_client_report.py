@@ -283,25 +283,154 @@ def wheel(rows_by_category):
     return "".join(parts)
 
 
+ICONS = [(r"fish", "&#128031;"), (r"sweet|sugar", "&#127852;"), (r"juice", "&#129347;"), (r"bitter", "&#127866;"),
+         (r"coffee", "&#9749;"), (r"tea", "&#127861;"), (r"alcohol", "&#127863;"), (r"taste", "&#128069;"),
+         (r"diet|food", "&#127858;")]
+MORE, LESS = "#257de0", "#f47230"
+
+
+def short_name(trait):
+    text = re.sub(r"\b(consumption|measurement)\b", "", trait, flags=re.I).strip()
+    return (text or trait).capitalize()
+
+
+def icon_for(trait):
+    for pattern, glyph in ICONS:
+        if re.search(pattern, trait, re.I):
+            return glyph
+    return "&#9679;"
+
+
+def dimensions(category, per_region):
+    """One entry per trait in the category: net lean of the carried variants and how many you carry."""
+    groups = defaultdict(dict)
+    for candidates, copies_of in per_region:
+        for t in candidates:
+            if (t["category"] != category or t.get("direction") not in ("1", "-1")
+                    or EXCLUDED_TRAITS.search(t["trait"]) or EXCLUDED_TRAITS.search(t["reported_trait"])):
+                continue
+            copies = copies_of(t)
+            try:
+                pval = float(t["p_value"])
+            except ValueError:
+                continue
+            if copies is None:
+                continue
+            key = clean_trait(t["trait"])
+            if t["rsid"] not in groups[key] or pval < groups[key][t["rsid"]][0]:
+                groups[key][t["rsid"]] = (pval, int(t["direction"]), copies)
+    dims = []
+    for trait, items in groups.items():
+        n = len(items)
+        up = sum(c for _, d, c in items.values() if d > 0)
+        down = sum(c for _, d, c in items.values() if d < 0)
+        carried = sum(1 for _, _, c in items.values() if c)
+        dims.append(dict(trait=trait, label=short_name(trait), n=n, carried=carried, lean=(up - down) / (2 * n)))
+    return dims
+
+
+def fill_fraction(dim):
+    if not dim["carried"]:
+        return 0.0
+    return max(0.35, min(1.0, abs(dim["lean"]) * 1.5 + 0.2))
+
+
+def dim_color(dim):
+    return MORE if dim["lean"] >= 0 else LESS
+
+
+def dim_note(dim):
+    if not dim["carried"]:
+        return "none of your variants"
+    return ("leans towards more" if dim["lean"] > 0.05 else "leans towards less" if dim["lean"] < -0.05 else "no clear lean")
+
+
+TONGUE = "M150,22 C78,22 52,120 60,220 C68,305 104,346 150,346 C196,346 232,305 240,220 C248,120 222,22 150,22 Z"
+
+
+def taste_figure(dims):
+    """A tongue as background; one band per taste trait fills from the left. Sweet traits sit next to each other."""
+    dims = sorted(dims, key=lambda d: (0 if re.search(r"sweet|sugar", d["trait"], re.I) else 1 if re.search(r"bitter", d["trait"], re.I) else 2, d["label"]))
+    n = max(len(dims), 1)
+    band = 308 / n
+    parts = ["<svg viewBox='0 0 660 370' role='img' xmlns='http://www.w3.org/2000/svg'>",
+             f"<defs><clipPath id='tongue'><path d='{TONGUE}'/></clipPath></defs>",
+             f"<path d='{TONGUE}' fill='#fde7ef' stroke='#ee7fac' stroke-width='4'/>",
+             "<path d='M150,40 V300' stroke='#ee7fac' stroke-opacity='.35' stroke-width='3' stroke-linecap='round' fill='none'/>",
+             "<g clip-path='url(#tongue)'>"]
+    for i, d in enumerate(dims):
+        y = 22 + i * band
+        frac = fill_fraction(d)
+        parts.append(f"<rect class='fillx' x='40' y='{y + 2:.1f}' width='{220 * frac:.1f}' height='{band - 4:.1f}' fill='{dim_color(d)}' fill-opacity='.8' style='animation-delay:{i * .15:.2f}s'/>")
+        if i:
+            parts.append(f"<line x1='40' x2='260' y1='{y:.1f}' y2='{y:.1f}' stroke='#fff' stroke-width='3'/>")
+    parts.append("</g>")
+    for i, d in enumerate(dims):
+        y = 22 + i * band + band / 2
+        parts.append(f"<text x='282' y='{y + 5:.1f}' font-size='15' fill='{INK}'><tspan font-size='18'>{icon_for(d['trait'])}</tspan> "
+                     f"<tspan font-weight='700'>{html.escape(d['label'])}</tspan> <tspan fill='{INK2}' font-size='13'>{html.escape(dim_note(d))}</tspan></text>")
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def diet_figure(dims):
+    """A ring split into one segment per habit; the segment fills in blue (more) or orange (less), faint when you carry nothing."""
+    n = max(len(dims), 1)
+    cx = cy = 190
+    r0, r1 = 85, 135
+    span = 360 / n
+    parts = ["<svg viewBox='-70 0 520 380' role='img' xmlns='http://www.w3.org/2000/svg'>"]
+    for i, d in enumerate(dims):
+        a0 = -90 + i * span + 2.5
+        a1 = -90 + (i + 1) * span - 2.5
+        parts.append(f"<path d='{wedge(cx, cy, r0, r1, a0, a1)}' fill='#eef0f6'/>")
+        frac = fill_fraction(d)
+        if frac:
+            parts.append(f"<path class='fillr' d='{wedge(cx, cy, r0, r0 + (r1 - r0) * frac, a0, a1)}' fill='{dim_color(d)}' fill-opacity='.85' "
+                         f"style='animation-delay:{i * .15:.2f}s'/>")
+        mx, my = polar(cx, cy, r1 + 28, (a0 + a1) / 2)
+        parts.append(f"<text x='{mx:.0f}' y='{my + 8:.0f}' text-anchor='middle' font-size='26'>{icon_for(d['trait'])}</text>")
+        lx, ly = polar(cx, cy, r1 + 52, (a0 + a1) / 2)
+        parts.append(f"<text x='{lx:.0f}' y='{ly + 4:.0f}' text-anchor='middle' font-size='12' font-weight='600' fill='{INK}'>{html.escape(d['label'][:16])}</text>")
+    parts.append(f"<text x='{cx}' y='{cy - 2}' text-anchor='middle' font-size='15' font-weight='700' fill='{INK}'>Eating</text>"
+                 f"<text x='{cx}' y='{cy + 16}' text-anchor='middle' font-size='15' font-weight='700' fill='{INK}'>habits</text></svg>")
+    return "".join(parts)
+
+
+def legend_note():
+    return (f"<p class='small'><i class='sw' style='background:{MORE}'></i> leans towards <b>more</b> &nbsp; "
+            f"<i class='sw' style='background:{LESS}'></i> leans towards <b>less</b> &nbsp; <i class='sw' style='background:#eef0f6'></i> none of your variants. "
+            "The fuller the shape, the more of your variants point the same way.</p>")
+
+
 def card(row, color):
     copies = row["copies"]
     dots = "".join(f"<i class='bead{' on' if copies is not None and k < copies else ''}' style='--c:{color}'></i>" for k in range(2))
     if copies is None:
-        badge = "<span class='badge off'>Not determined</span>"
+        badge, applies = "<span class='badge off'>Not determined</span>", "We could not read this spot for you."
     elif copies == 0:
-        badge = "<span class='badge off'>Not carried</span>"
+        badge, applies = "<span class='badge off'>You do not have it</span>", "So it does not apply to you."
     else:
-        badge = f"<span class='badge on' style='background:{color}'>Carried &middot; {copies} of 2 copies</span>"
+        badge = f"<span class='badge on' style='background:{color}'>You have it &middot; {copies} of 2</span>"
+        applies = "So this tendency applies to you." if copies == 2 else "So this tendency applies to you, a bit less strongly."
+    name = html.escape(short_name(row["trait"]).lower())
+    up = row["direction"] == "1"
+    if row["direction"] not in ("1", "-1"):
+        finding = f"People with this version differ in {name}."
+    elif re.search(r"consumption|cups|intake", row["trait"], re.I):
+        finding = f"People with this version tend to consume <b>{'more' if up else 'less'}</b> {name}."
+    else:
+        finding = f"People with this version tend to score <b>{'higher' if up else 'lower'}</b> for {name}."
+    sure = {"very solid": 3, "solid": 2, "reliable": 1}[row["strength"]]
+    pips = "".join(f"<i class='pip{' on' if k < sure else ''}'></i>" for k in range(3))
     share = "" if row["share"] is None else (
-        f"<div class='bar'><span style='width:{row['share'] * 100:.0f}%;background:{color}'></span></div>"
-        f"<p class='small'>About <b>{row['share']:.0%}</b> of people with {row['ancestry']} ancestry carry at least one copy.</p>")
+        f"<p class='small'>{row['share']:.0%} of people with {row['ancestry']} ancestry have it.</p>")
     return (f"<div class='item'><div class='head'>{dots}<div><b>{html.escape(row['gene'] or row['rsid'])}</b> "
             f"<span class='muted'>{html.escape(row['rsid'])}</span></div></div>{badge}"
-            f"<p class='trait'>{html.escape(row['trait'].capitalize())}</p>"
-            f"<p class='small'>{html.escape(row['description'])}{' ' if row['description'] else ''}In the study this was recorded as "
-            f"<b>&ldquo;{html.escape(row['reported'])}&rdquo;</b>. People who carry the <b>{html.escape(row['effect'])}</b> version of this spot "
-            f"{html.escape(row['direction_text'])}. This cannot tell what it means for one person. Strength of the finding: <b>{row['strength']}</b>.</p>{share}"
-            f"<p class='src'><a href='https://pubmed.ncbi.nlm.nih.gov/{row['pmid']}/' target='_blank' rel='noopener'>Original study (PubMed {row['pmid']})</a></p></div>")
+            f"<p class='trait'>{html.escape(short_name(row['trait']))}</p>"
+            f"<p class='small'>{finding} {applies}</p>{share}"
+            f"<p class='small'>How sure are the researchers: {pips}</p>"
+            f"<p class='src'><a href='https://pubmed.ncbi.nlm.nih.gov/{row['pmid']}/' target='_blank' rel='noopener'>Source study</a></p></div>")
 
 
 PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -327,6 +456,9 @@ h2{{font-size:24px;margin:40px 0 4px;display:flex;align-items:center;gap:10px}} 
 .vcard{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:18px 20px}} .vcard h3{{margin:6px 0 4px;font-size:18px}} .vessel svg{{width:170px;height:170px;display:block;margin:0 auto}}
 .verdict{{font-size:17px;font-weight:700;margin:4px 0}} .gchips{{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}} .gchip{{font-size:12px;padding:2px 9px;border-radius:99px;background:#eeeef2;color:var(--ink2)}} .gchip.on{{background:#0b0b0b;color:#fff}}
 @keyframes steam{{0%{{opacity:0;transform:translateY(6px)}}50%{{opacity:1}}100%{{opacity:0;transform:translateY(-8px)}}}} .steam{{animation:steam 3s ease-in-out infinite}}
+.sw{{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}} .pip{{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e1e1e8;margin-right:4px}} .pip.on{{background:#0b0b0b}}
+.fillx{{transform-box:fill-box;transform-origin:left;animation:fx 1.4s ease-out both}} @keyframes fx{{from{{transform:scaleX(0)}}}} .fillr{{animation:fr 1.4s ease-out both}} @keyframes fr{{from{{opacity:0}}}}
+.panel{{background:#fff;border:1px solid #ececf0;border-radius:22px;padding:22px;margin:22px 0}} .panel h2{{margin-top:0}} .figure .vessel svg{{width:210px;height:210px}} .figure{{max-width:560px;margin:8px auto}} .figure svg{{width:100%;height:auto}}
 .chips{{display:flex;gap:10px;flex-wrap:wrap}} .chip{{background:#fff;border:1px solid #ececf0;border-radius:14px;padding:10px 16px;font-size:14px;color:var(--ink2)}} .chip b{{display:block;font-size:20px;color:var(--ink)}} .ring{{background:#fff;border:1px solid #ececf0;border-radius:20px;padding:6px;margin:12px 0 4px}} .ring svg{{width:100%;max-width:760px;display:block;margin:0 auto}}
 .badge{{display:inline-block;margin-top:10px;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:600}} .badge.on{{color:#fff}} .badge.off{{background:#eeeef2;color:var(--ink2)}} h2.first{{margin-top:34px}}
 .note{{margin-top:48px;padding:20px 22px;background:#fff;border:1px solid #ececf0;border-left:4px solid #0b0b0b;border-radius:12px;color:var(--ink2);font-size:14px}}
@@ -337,16 +469,13 @@ a{{color:#1f6fe0}}
 <p class="lead">Published studies have linked small differences in DNA to everyday traits such as coffee, alcohol, sleep and taste.
 This page shows which of those differences you carry, how solid each finding is, and what the original studies looked at.</p>
 <p><span class="pill">Ancestry group: {ancestry_name}</span><span class="pill">Reference sample {sample}</span></p>
-<h2 class="first">Your tendencies</h2>
-<p class="lead">For each group we added up the variants you carry whose studies say which way they push (&uarr; raises, &darr; lowers). The more the container fills,
-the more your variants lean the same way. These are tendencies seen across large groups of people. They say nothing about whether a food or drink is good or bad for you.</p>
-<div class="vgrid">{verdicts}</div>
+<h2 class="first">Your results</h2>
+<p class="lead">For each topic, the picture shows which way the variants you carry lean. Below it, one card per variant explains what it is and whether you have it. These are tendencies seen in large groups of people, not predictions and not advice.</p>
+{sections}
 <h2>How solid are the findings</h2>
 <p class="lead">One spoke per variant. A longer spoke means the finding in the original study is statistically firmer (a smaller chance it is a fluke).
 It says nothing about how big the effect is or how much it matters for you.</p>
 <div class="wheel">{wheel}</div>
-<h2>The details behind each variant</h2>
-{sections}
 
 <div class="note"><b>Please read.</b> These are statistical tendencies seen in large groups of people. They do not say what you can or cannot eat or drink,
 how you will behave, or anything about your health, and many other genes, habits and surroundings matter far more. Nothing here is medical advice or a diagnosis.
@@ -366,7 +495,7 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
                 rows_by_category[category].append(dict(
                     pval=pval, gene=(t["mapped_genes"].split(",")[0] if t["mapped_genes"] else ""), rsid=t["rsid"],
                     trait=clean_trait(t["trait"]), description=first_sentence(t.get("description", "")), reported=t["reported_trait"].split("; ")[0] or t["trait"],
-                    direction_text={"1": "tend to score higher", "-1": "tend to score lower"}.get(t.get("direction"), "differ, on average, from people who do not"), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
+                    direction=t.get("direction", ""), effect=t["effect_allele"], pmid=t["pubmed_id"], strength=strength(pval),
                     copies=effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"]),
                     share=share, ancestry=POP_NAME[population]))
     for category in rows_by_category:
@@ -389,17 +518,40 @@ def build_for_sample(sample_row, matrices_by_region, sites_by_region, traits_by_
         cur = merged.get(category)
         if cur is None or v["known"] > cur["known"]:
             merged[category] = v
+    per_region = {}
+    for region, sites in sites_by_region.items():
+        by_pos = {int(x["pos"]): x for x in sites}
+        sample = matrices_by_region[region][sample_row["sample"]]
+
+        def copies_of(t, by_pos=by_pos, sample=sample):
+            site = by_pos.get(int(t["pos"]))
+            if not site or t["effect_allele"] not in (site["ref"], site["alt"]):
+                return None
+            return effect_copies(sample["truth"][int(site["index"])], site, t["effect_allele"])
+        per_region[region] = (traits_by_region[region], copies_of)
     sections = []
     for category, label, color in CATEGORIES:
         rows = rows_by_category[category]
-        if rows:
-            sections.append(f"<h2><i style='background:{color}'></i>{html.escape(label)}</h2><div class='grid'>"
-                            + "".join(card(r, color) for r in rows) + "</div>")
+        if not rows:
+            continue
+        if category == "Taste and food liking":
+            figure = taste_figure(dimensions(category, list(per_region.values()))) + legend_note()
+            heading = "<p class='lead'>Taste is many things at once. Each band of the tongue is one thing studies looked at.</p>"
+        elif category == "Diet and intake":
+            figure = diet_figure(dimensions(category, list(per_region.values()))) + legend_note()
+            heading = "<p class='lead'>Each part of the ring is one food or drink habit that studies looked at.</p>"
+        else:
+            v = merged[category]
+            uid = "v" + str(zlib.crc32(category.encode()))
+            text = v["text"] or "No single direction to report."
+            figure = (f"<div style='text-align:center'><div class='vessel'>{vessel(category, v['level'] if v['text'] else 0, uid)}</div>"
+                      f"<p class='verdict'>{html.escape(text)}</p></div>")
+            heading = ""
+        sections.append(f"<div class='panel'><h2><i style='background:{color}'></i>{html.escape(label)}</h2>{heading}"
+                        f"<div class='figure'>{figure}</div><div class='grid'>" + "".join(card(r, color) for r in rows) + "</div></div>")
     with open(out_path, "w") as out:
-        out.write(PAGE.format(wheel=wheel(rows_by_category),
-                              verdicts="".join(verdict_card(c, l, merged[c]) for c, l, _ in CATEGORIES),
-                              sections="".join(sections), sample=html.escape(sample_row["sample"]),
-                              ancestry_name=POP_NAME[population]))
+        out.write(PAGE.format(wheel=wheel(rows_by_category), sections="".join(sections),
+                              sample=html.escape(sample_row["sample"]), ancestry_name=POP_NAME[population]))
 
 
 def main():
