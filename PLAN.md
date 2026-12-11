@@ -57,15 +57,15 @@ get.nextflow.io, www.nextflow.io (harmless).
 - [x] 2. Skeleton: main.nf, nextflow.config, profiles (test/conda/docker), nf-schema, nextflow_schema.json
 - [x] 3. CALL modules (fastp, bwamem2 index+mem, samtools sort/markdup/index + bcftools mpileup/call/norm/filter done, verified standalone; todo: bcftools stats, MultiQC): fastp, bwa-mem2, samtools, bcftools (mpileup/call, norm/filter, stats), MultiQC
 - [x] 4. CALL workflow wired + run on test data (`-profile test,conda`, ~2 min)
-- [ ] 5. nf-test for two modules + CALL workflow
+- [x] 5. nf-test for two modules + CALL workflow
 - [x] 6. IMPUTE: fetch region (bcftools view -r), PLINK2 QC + summary table (cyp1a2 verified)
 - [x] 7. IMPUTE: stratified reference/target split
 - [x] 8. IMPUTE: masking (random 10%, array-like ~5%), Beagle 5.4, naive --fill-missing-a2 baseline
 - [x] 9. IMPUTE: accuracy (concordance, dosage r2; per MAF bin and super-population)
-- [ ] 10. Report: plotly HTML (genotype matrix, imputation view, AF differences), PNGs in docs/
-- [ ] 11. nf-test for IMPUTE workflow
-- [ ] 12. GitHub Actions CI (docker profile)
-- [ ] 13. README: mermaid, usage, outputs, screenshots, results table, design decisions
+- [x] 10. Report: plotly HTML (genotype matrix, imputation view, AF differences), PNGs in docs/
+- [x] 11. nf-test for IMPUTE workflow
+- [x] 12. GitHub Actions CI (docker profile)
+- [x] 13. README: mermaid, usage, outputs, screenshots, results table, design decisions
 
 ## Open decisions
 - Repo visibility (public/private): undecided.

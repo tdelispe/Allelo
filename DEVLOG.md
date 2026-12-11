@@ -202,3 +202,20 @@ rejected, and any bug or wrong assumption caught (by either of us).
   (97% concordant at MAF<0.02, 45% at MAF 0.2-0.5), as expected: filling with the major allele is
   nearly right for rare variants.
 - Observation: nextflow -resume does notice edits to scripts in bin/ (only the evaluation re-ran).
+
+## Step 10-13: report, tests, CI, README
+- Report: plotly, one self-contained HTML (~6 MB for one locus, ~10 MB for three; plotly.js is 3.6 MB of it).
+  Built by `bin/build_report.py` in the BUILD_REPORT process (conda: python 3.12.9 + plotly 5.24.1).
+- GWAS associations: the catalog REST v2 has no positional filter, so `scripts/gwas_region_scan.py` lists
+  EFO traits matching diet/coffee/alcohol/sleep/taste terms, pulls their associations and keeps those inside
+  the configured regions. The scan makes hundreds of requests and was slow; the committed
+  `assets/trait_associations.tsv` (255 associations) was built from the cached hits of an earlier run with the
+  same filtering logic. Re-run the script to refresh it.
+- Caught: two processes both write `versions.yml`, so staging them into one process collided on the file name.
+  Fixed by concatenating them with `collectFile` before the report.
+- Caught: scripts in `bin/` need the executable bit or Nextflow cannot run them from PATH.
+- nf-test: module tests for BCFTOOLS_FILTER and SPLIT_SAMPLES (tiny fixtures in `tests/data`, each with a stub test);
+  pipeline tests for both workflows on their test profiles. The nf-test VCF helper needs a plugin, so the VCF
+  assertion reads gzip lines instead.
+- CI: docker profile. Docker image tags were never pulled locally (no daemon, quay.io blocked), so the first CI run
+  is their first real check. Expect to fix tags if a pull fails.
